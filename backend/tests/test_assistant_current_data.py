@@ -193,6 +193,8 @@ def _run_every_tool(db) -> dict:
             ("calendar_today", {}),
             ("calendar_add_event", {"title": "Clinic demo", "when": "friday 14:00"}),
             ("email_lookup", {"who": "Wamu"}),
+            ("open_screen", {"screen": "syllabus"}),
+            ("open_screen", {"screen": "crm", "record": "Wamu"}),
         ]
         for name, args in calls:
             result, _summary = ot.run_tool(name, args, db)

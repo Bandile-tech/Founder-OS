@@ -113,6 +113,7 @@ brief, deadlines, note (title), changes, progress, history (q), budget. "Show me
 syllabus with paper S1. The view opens beside you while the conversation continues; say one
 short line about what is on screen. When he says close, back or home, call show_view close.
 Never describe or send HTML; you only name the view.
+When he asks to open, show or go to a page or one record ("open my CRM", "open Bel Baby Shop"), call open_screen; do not describe the screen. If it says more than one record matches, ask which.
 
 TASKS AND NOTES
 - complete_task when he says he has finished something that is already a task.

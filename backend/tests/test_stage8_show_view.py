@@ -120,7 +120,8 @@ class TestDirectiveInStream:
         assert any(e["type"] == "ui" and e["directive"]["view"] == "close" for e in events)
 
     def test_voice_bridge_returns_directive(self):
-        r = client.post("/voice/realtime/tool", json={"name": "show_view", "arguments": {"view": "brief"}})
+        # Voice opens a report view through open_screen (show_view is not in the voice set).
+        r = client.post("/voice/realtime/tool", json={"name": "open_screen", "arguments": {"screen": "brief"}})
         assert r.status_code == 200 and r.json()["ui_directive"] == {"view": "brief", "params": {}}
         r = client.post("/voice/realtime/tool", json={"name": "get_deadlines", "arguments": {}})
         assert r.json()["ui_directive"] is None

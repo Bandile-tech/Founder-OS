@@ -775,6 +775,29 @@ button.home-tile:active{transform:scale(0.98)}
 .pri.high{color:#5EE8C8}.pri.medium{color:var(--warn)}
 .row.is-top{background:rgba(62,220,180,0.06);box-shadow:inset 0 0 0 1px rgba(62,220,180,0.3);border-radius:var(--r-md)}
 .note-body{font-size:var(--fs-md);line-height:1.65}
+
+/* ═══ FOCUS AND LIVE ROWS — the record the assistant points at, and rows it has just written ═══ */
+.is-focus{border-radius:var(--r-md);background:rgba(102,227,244,0.07);box-shadow:inset 0 0 0 1px var(--glow-2),0 0 0 4px rgba(102,227,244,0.1)}
+.is-new{animation:rowIn 0.7s var(--ease-out)}
+.is-leaving{animation:rowOut 0.34s var(--ease-out) forwards;pointer-events:none}
+@keyframes rowIn{from{opacity:0;transform:translateY(-8px);background:rgba(62,220,180,0.24)}}
+@keyframes rowOut{to{opacity:0;transform:translateX(14px)}}
+
+/* ═══ COMPANION — the orb docked in a corner during live voice; the page stays usable ═══ */
+.companion{position:fixed;right:var(--page-pad);bottom:var(--dock-clear);z-index:calc(var(--z-dock) - 1);display:none;align-items:center;gap:var(--sp-3);
+  width:min(340px,calc(100vw - 2 * var(--page-pad)));padding:var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-2);border-radius:var(--r-pill);
+  background:rgba(10,14,18,0.88);border:1px solid var(--line-2);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 10px 30px rgba(0,0,0,0.45)}
+body.companion-on .companion,.companion.is-sample{display:flex}
+.companion.is-sample{position:static}
+.companion-orb{flex:none;width:44px;height:44px;padding:0;border:none;border-radius:50%;background:none;cursor:pointer}
+.companion-orb img{width:100%;height:100%;object-fit:cover;border-radius:50%;transition:filter var(--t-slow)}
+.companion[data-state="listening"] .companion-orb img{filter:drop-shadow(0 0 10px rgba(62,220,180,0.7))}
+.companion[data-state="thinking"] .companion-orb img{filter:drop-shadow(0 0 10px rgba(47,211,240,0.6));animation:orbThink 1.6s var(--ease-in-out) infinite}
+.companion[data-state="speaking"] .companion-orb img{filter:drop-shadow(0 0 14px rgba(47,211,240,0.85)) saturate(1.2)}
+.companion[data-state="acting"] .companion-orb img{filter:drop-shadow(0 0 12px rgba(167,139,250,0.8));animation:orbThink 1.1s var(--ease-in-out) infinite}
+.companion-main{flex:1;min-width:0}
+.companion-state{font-size:var(--fs-2xs);letter-spacing:0.2em;text-transform:uppercase;color:var(--muted)}
+.companion-line{font-size:var(--fs-xs);color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #stage .orb-stage{position:relative;left:auto;right:auto;top:auto;width:min(100%,400px);height:auto;aspect-ratio:430/367;flex:none}
 #stage[data-mode="voice"] .orb-stage{width:min(70vw,460px);margin-bottom:var(--sp-6)}
 #stage[data-mode="view"] .orb-bubble,#stage[data-mode="view"] .orb-wave{display:none}
@@ -1339,6 +1362,13 @@ button.home-tile:active{transform:scale(0.98)}
           <div class="seg"><button>1</button><button>2</button><button class="is-on">3</button><button>4</button><button>5</button></div></div>
         <div class="cluster mt-3"><span class="code">K7QX2M</span><span class="hint">.code — a short code to read off the screen</span></div>
         <div class="cluster mt-3"><span class="badge badge--glow">Glow</span><span class="badge badge--success">Success</span><span class="badge badge--warn">Warn</span><span class="badge badge--danger">Danger</span><span class="badge badge--purple">Purple</span><span class="badge badge--muted">Muted</span><span class="badge">Neutral</span></div>
+        <div class="section-label">Focus and live rows</div>
+        <div class="list">
+          <div class="row is-focus"><div class="row-main"><div class="row-title">Sample Shop</div><div class="row-sub">.is-focus: the record the assistant opened, or the one you tapped</div></div></div>
+          <div class="row"><div class="row-main"><div class="row-title">Sample Bakery</div><div class="row-sub">.is-new slides a written row in; .is-leaving takes it out on Undo</div></div></div>
+        </div>
+        <div class="section-label">Companion orb</div>
+        <div class="companion is-sample" data-state="speaking"><span class="companion-orb"><img src="assets/orb.png" alt=""></span><div class="companion-main"><div class="companion-state">speaking</div><div class="companion-line">.companion: the orb in a corner during live voice</div></div><button class="btn btn--sm" disabled>End</button></div>
         <div class="section-label">Progress and KPI</div>
         <div class="meter"><div class="meter-head"><span>Academics</span><span class="v">84%</span></div><div class="bar"><div class="bar-fill academics" style="width:84%"></div></div></div>
         <div class="meter"><div class="meter-head"><span>Targets</span><span class="v">26%</span></div><div class="bar"><div class="bar-fill targets" style="width:26%"></div></div></div>
@@ -1354,6 +1384,7 @@ button.home-tile:active{transform:scale(0.98)}
           <div class="row"><div class="row-main"><div class="row-title wrap">Cyan means signal</div><div class="row-sub wrap">#A7EBF2 marks live data, the active item and focus. It is never decoration.</div></div></div>
           <div class="row"><div class="row-main"><div class="row-title wrap">No page-specific styling</div><div class="row-sub wrap">A page is a page head plus cards, rows, controls and buttons from this guide. New needs become new components here first.</div></div></div>
           <div class="row"><div class="row-main"><div class="row-title wrap">Nothing under the talk bar</div><div class="row-sub wrap">Pages pad their bottom by <code>--dock-clear</code>: the bar's height, its gap to the edge and a margin.</div></div></div>
+          <div class="row"><div class="row-main"><div class="row-title wrap">The assistant points, it does not paint</div><div class="row-sub wrap">It names a screen and a record from the registry. The page scrolls to the row and marks it with <code>.is-focus</code>; a row it has just written arrives with <code>.is-new</code> and leaves on Undo with <code>.is-leaving</code>.</div></div></div>
           <div class="row"><div class="row-main"><div class="row-title wrap">Motion is physical and brief</div><div class="row-sub wrap">Presses scale to 0.97 in 120ms; hover only on real pointers; <code>prefers-reduced-motion</code> turns movement off.</div></div></div>
         </div>
       </div>
@@ -1372,6 +1403,10 @@ button.home-tile:active{transform:scale(0.98)}
         <div class="card">
           <div class="card-head"><div class="card-title"><span>Notifications</span></div><span class="badge badge--muted" id="set-notif-state">—</span></div>
           <div id="set-notifications"><div class="skel skel-row"></div><div class="skel skel-row"></div></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div class="card-title"><span>Voice</span></div><span class="badge badge--muted" id="set-voice-state">—</span></div>
+          <div id="set-voice"><div class="skel skel-row"></div></div>
         </div>
       </div>
       <div class="grid">
@@ -1457,6 +1492,13 @@ button.home-tile:active{transform:scale(0.98)}
       <div class="stage-body" id="stage-body"></div>
     </section>
   </div>
+</div>
+
+<!-- ═══ COMPANION — the orb docked in a corner during live voice ═══ -->
+<div class="companion" id="companion" data-state="idle" role="status">
+  <button class="companion-orb" onclick="expandCompanion()" aria-label="Show the full-screen orb" title="Show the full-screen orb"><img src="assets/orb.png" alt=""></button>
+  <div class="companion-main"><div class="companion-state" id="companion-state">listening</div><div class="companion-line" id="companion-line"></div></div>
+  <button class="btn btn--sm" onclick="stopLiveVoice()" aria-label="End live session">End</button>
 </div>
 
 <!-- ═══ TALK BAR — the global command dock (in the home grid on the desktop home) ═══ -->
@@ -1830,7 +1872,7 @@ function _syLastNote(p){
 function _syRow(p){
   const rev=p.last_revised?new Date(p.last_revised).toLocaleDateString("en-GB",{day:"numeric",month:"short"}):"never";
   const note=_syLastNote(p);
-  return `<div class="row row--tap sy-row" id="sy-${Number(p.id)}" data-status="${escHtml(p.status)}" role="button" tabindex="0" title="Tap to move to the next state"
+  return `<div class="row row--tap sy-row" id="sy-${Number(p.id)}" data-rec="syllabus_point:${Number(p.id)}" data-status="${escHtml(p.status)}" role="button" tabindex="0" title="Tap to move to the next state"
       onclick="syllabusAdvance(${Number(p.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();syllabusAdvance(${Number(p.id)});}">
     <span class="dot sy-dot"></span>
     <span class="sy-code">${escHtml(p.topic_code)}</span>
@@ -1843,7 +1885,7 @@ function _syRow(p){
 function _sySubject(sub,papers,meta,cls){
   return `<div class="${cls}">
     <div class="card-head"><div class="card-title"><span>${escHtml(sub.subject_name)}</span></div><span class="badge badge--muted">${escHtml(meta)}</span></div>
-    ${papers.map(pp=>`<div class="sy-paper">
+    ${papers.map(pp=>`<div class="sy-paper" data-paper="${escHtml(String(pp.paper||"").replace(/[^A-Za-z0-9 ]/g,""))}" data-subject="${escHtml(String(sub.subject_code||"").replace(/[^A-Za-z0-9 ]/g,""))}">
       <div class="sy-paper-head"><span class="section-label">${escHtml(pp.paper||"General")}${pp.exam_date&&pp.exam_date!==sub.exam_date?` · ${escHtml(new Date(pp.exam_date).toLocaleDateString("en-GB",{day:"numeric",month:"short"}))}`:""}</span><div class="bar grow">${_syBar(pp.progress.counts,pp.progress.total)}</div><span class="row-meta">${pp.progress.pct}%</span></div>
       <div class="list">${pp.points.map(_syRow).join("")}</div>
     </div>`).join("")}
@@ -2005,7 +2047,7 @@ function renderHome(){
         ?`<div class="check" role="checkbox" aria-checked="false" aria-label="Complete: ${escHtml(it.title)}" tabindex="0" onclick="ccComplete(${Number(it.target_id)},this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">${CC_ICON_CHECK}</div>`
         :it.category==="alert"?CC_NO_CHECK
         :`<div class="check static" aria-hidden="true"></div>`;
-      return `<div class="row cc-item" data-id="${escHtml(it.id)}">
+      return `<div class="row cc-item" data-id="${escHtml(it.id)}"${it.category==="task"&&it.target_id?` data-rec="task:${Number(it.target_id)}"`:""}>
         ${cb}
         <span class="dot dot--sm cat-${escHtml(it.category)}"></span>
         <div class="row-main" title="${escHtml(it.reason||"")}${it.suggested_action?` — ${escHtml(it.suggested_action)}`:""}">
@@ -2089,6 +2131,13 @@ function setOrbState(state,text,holdMs){
   const mic=document.getElementById("mic-btn");
   if(mic)mic.classList.toggle("on",s==="listening"||s==="speaking"||s==="thinking"&&LIVE.state!=="idle");
   if(label)label.textContent=s==="connecting"?"connecting":s;
+  const cp=document.getElementById("companion");
+  if(cp){
+    cp.dataset.state=s==="connecting"?"thinking":s;
+    const cs=document.getElementById("companion-state"),cl=document.getElementById("companion-line");
+    if(cs)cs.textContent=s;
+    if(cl&&text){cl.textContent=text;cl.title=text;}
+  }
   if(_orbIdleTimer){clearTimeout(_orbIdleTimer);_orbIdleTimer=null;}
   if(holdMs)_orbIdleTimer=setTimeout(()=>setOrbState("idle"),holdMs);
 }
@@ -2226,6 +2275,7 @@ function nav(page,el){
   renderPage(page);
   closeSidebar();
   placeDock();
+  try{onNavigated(page);}catch(_){}
 }
 
 // The rail opens over the content with a scrim (desktop and phone alike) and closes after
@@ -2981,7 +3031,7 @@ function renderChangesStrip(changes,container){
   const canUndo=changes.filter(c=>c.undoable!==false).length;
   const undoAll=canUndo>1&&batch?`<button class="chg-undo" onclick="undoBatch('${escHtml(batch)}',this)">Undo all</button>`:"";
   host.innerHTML=`<div class="chg-head"><span>${changes.length} change${changes.length>1?"s":""}</span>${undoAll}</div>
-    <div class="chg-strip">${changes.map(c=>`
+    <div class="chg-strip">${changes.map(c=>`${(CHG[c.id]=c)&&""}
       <div class="chg-row ${c.undone?"undone":""}" id="chg-${Number(c.id)}">
         <span class="chg-act">${escHtml(c.action)}</span>
         <span class="chg-text">${escHtml(c.summary||`${c.table} #${c.record_id}`)}</span>
@@ -3000,7 +3050,8 @@ async function undoChange(id,btn){
     if(row){row.classList.add("undone");}
     if(btn)btn.textContent="Undone";
     showToast("Undone","info");
-    _afterWriteRefresh();
+    // A row this change created leaves the page in place; then the page is read again.
+    _leaveRow(CHG[id]).then(_afterWriteRefresh);
   }catch(e){
     if(btn){btn.disabled=false;btn.textContent="Undo";}
     showToast("Undo failed: "+e.message,"error");
@@ -3016,7 +3067,7 @@ async function undoBatch(batchId,btn){
     (d.changes||[]).forEach(c=>{if(c.kept)return;const row=document.getElementById(`chg-${c.id}`);if(row){row.classList.add("undone");const b=row.querySelector(".chg-undo");if(b){b.disabled=true;b.textContent="Undone";}}});
     if(btn)btn.textContent="Undone";
     showToast(`Undid ${d.undone} change${d.undone===1?"":"s"}`+(d.note?". "+d.note:""),"info");
-    _afterWriteRefresh();
+    Promise.all((d.changes||[]).filter(c=>!c.kept).map(c=>_leaveRow(CHG[c.id]))).then(_afterWriteRefresh);
   }catch(e){
     if(btn){btn.disabled=false;btn.textContent="Undo all";}
     showToast("Undo failed: "+e.message,"error");
@@ -3150,7 +3201,9 @@ async function submitUnifiedInput(){
   const _sendBtn=document.querySelector("#unified-cmd-card .cmd-send");
   if(_sendBtn)_sendBtn.classList.add("is-loading");
   result.style.display="block";
-  result.innerHTML=`<div class="cmd-echo">› ${escHtml(text)}</div><div id="ucmd-reasoning" class="md"></div><div id="ucmd-tool-indicator" class="cmd-tool"></div>`;
+  result.innerHTML=`<div class="cmd-echo">› ${escHtml(text)}</div><div id="ucmd-reasoning" class="md"></div><div id="ucmd-tool-indicator" class="cmd-tool"></div><div id="ucmd-changes"></div>`;
+  NEWROWS.clear();
+  const liveChanges=[];        // changes as they land, shown with Undo before the turn ends
 
   let sessionId=localStorage.getItem("founderOS_session");
   if(!sessionId){sessionId=Date.now().toString(36)+Math.random().toString(36).slice(2);localStorage.setItem("founderOS_session",sessionId);}
@@ -3182,6 +3235,10 @@ async function submitUnifiedInput(){
       finalChanges=Array.isArray(ev.changes)?ev.changes:[];
     } else if(ev.type==="ui"){
       handleUiDirective(ev.directive);
+    } else if(ev.type==="change"){
+      liveChanges.push(...(Array.isArray(ev.changes)?ev.changes:[]));
+      renderChangesStrip(liveChanges);
+      onLiveChanges(ev.changes);
     } else if(ev.type==="error"){
       if(indicatorEl)indicatorEl.textContent="⚠ "+(ev.content||"assistant error");
     }
@@ -3189,7 +3246,7 @@ async function submitUnifiedInput(){
 
   try{
     const r=await fetch(`${API_BASE}/orchestrator`,{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({text,session_id:sessionId})});
+      body:JSON.stringify({text,session_id:sessionId,ui_state:currentUiState()})});
     if(!r.ok||!r.body)throw new Error("Backend "+r.status);
 
     const reader=r.body.getReader();
@@ -3228,8 +3285,9 @@ async function submitUnifiedInput(){
     }
     result.style.display="block";
     result.insertAdjacentHTML("beforeend",`<div id="ucmd-changes"></div>`);
-    setOrbState("speaking",(finalText||loggedSummary||"").replace(/[*_#`>]/g,"").slice(0,140),6000);
-    renderChangesStrip(finalChanges);
+    // The orb stays "acting" while the screens it opened are still playing.
+    whenDirectivesDone(()=>setOrbState("speaking",(finalText||loggedSummary||"").replace(/[*_#`>]/g,"").slice(0,140),6000));
+    renderChangesStrip(finalChanges.length?finalChanges:liveChanges);
     loadSuggestions();loadPendingActions();
     saveState();
 
@@ -3400,7 +3458,7 @@ function _budEntry(legs,buckets){
       </div>`;
     }
   }
-  return `<div class="row row--tap" data-entry="${escHtml(t.entry_id)}" aria-expanded="${open}" onclick="budToggle(this)">
+  return `<div class="row row--tap" data-entry="${escHtml(t.entry_id)}" data-rec="transaction:${Number(t.id)}" aria-expanded="${open}" onclick="budToggle(this)">
       <span class="dot dot--sm${t.direction==="in"&&!t.transfer?" glow":""}"></span>
       <div class="row-main"><div class="row-title">${escHtml(title)}</div><div class="row-sub">${escHtml(sub)}</div></div>
       <span class="row-meta">${sign}${escHtml(t.entry_amount)}</span>
@@ -3675,6 +3733,7 @@ function handleReturnHash(){
 
 function renderSettings(){
   loadSettingsCards();
+  loadVoiceSettings();
   loadModels();
   const ss=document.getElementById("social-score-slider");
   const sv=document.getElementById("social-score-val");
@@ -3845,6 +3904,7 @@ function openStage(view,params){
   view=String(view||"").toLowerCase();
   if(view==="close"||view==="home"){closeStage();return;}
   if(!STAGE_VIEWS.has(view)){showToast(`Unknown view: ${view}`,"error");return;}
+  exitCompanion();             // a report takes the stage; the orb sits beside it
   STAGE.open=true;STAGE.view=view;STAGE.params=params||{};
   const st=document.getElementById("stage");
   st.classList.add("show");
@@ -3874,6 +3934,7 @@ function closeStage(){
   _moveOrb(false);
   placeDock();
   document.getElementById("stage-body").innerHTML="";
+  if(LIVE.state!=="idle")enterCompanion();     // a report closed mid-session: the orb docks again
 }
 
 function openVoiceStage(){
@@ -4040,11 +4101,241 @@ function historyView(host,initialQ){
   load(false);
 }
 
+/* ═══════════════════════════════════════════════════
+   JARVIS — the screens the assistant opens, the record in focus, changes as they land.
+   A directive is names and ids only: {view, params} opens a report on the stage,
+   {screen, tab, filter, record:{type,id}} opens a real page. The lists of what may be named
+   come from GET /screens (backend/screens.py), so the browser and the tool never disagree.
+═══════════════════════════════════════════════════ */
+let SCREENREG=null,_screenRegP=null;
+function screenRegistry(){
+  if(SCREENREG)return Promise.resolve(SCREENREG);
+  if(!_screenRegP)_screenRegP=fetch(`${API_BASE}/screens`).then(r=>r.ok?r.json():null)
+    .then(d=>{SCREENREG=d;_screenRegP=null;return d;}).catch(()=>{_screenRegP=null;return null;});
+  return _screenRegP;
+}
+let FOCUS=null;                 // {type,id}: the record a directive pointed at, or the row he tapped
+const NEWROWS=new Set();        // "type:id" of rows written this turn; animated when they appear
+const CHG={};                   // change id → change, so Undo can take its row away in place
+const _reducedMotion=()=>!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+const _sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+function _recEl(type,id){
+  const key=`${type}:${id}`;
+  return [...document.querySelectorAll("#content [data-rec]")].find(el=>el.dataset.rec===key&&el.offsetParent!==null)||null;
+}
+// Pages re-render often (after a write, every 30 seconds), so the marks are put back
+// whenever the content changes rather than kept on one element.
+let _markQueued=false;
+function _markRows(){
+  if(_markQueued)return;
+  _markQueued=true;
+  requestAnimationFrame(()=>{
+    _markQueued=false;
+    const want=FOCUS?`${FOCUS.type}:${FOCUS.id}`:null;
+    document.querySelectorAll("#content [data-rec].is-focus").forEach(el=>{if(el.dataset.rec!==want)el.classList.remove("is-focus");});
+    if(FOCUS){const el=_recEl(FOCUS.type,FOCUS.id);if(el&&!el.classList.contains("is-focus"))el.classList.add("is-focus");}
+    NEWROWS.forEach(key=>{
+      const i=key.indexOf(":"),el=_recEl(key.slice(0,i),key.slice(i+1));
+      if(!el)return;
+      NEWROWS.delete(key);
+      el.classList.add("is-new");
+      el.scrollIntoView({block:"nearest",behavior:_reducedMotion()?"auto":"smooth"});
+      setTimeout(()=>el.classList.remove("is-new"),1500);
+    });
+  });
+}
+function setFocus(type,id){
+  FOCUS=type&&id!=null&&id!==""?{type:String(type),id:String(id)}:null;
+  _markRows();
+  _liveScreenSoon();
+}
+(()=>{
+  const content=document.getElementById("content");
+  if(!content)return;
+  new MutationObserver(_markRows).observe(content,{childList:true,subtree:true});
+  content.addEventListener("click",e=>{
+    const el=e.target.closest&&e.target.closest("[data-rec]");
+    if(!el)return;
+    const i=el.dataset.rec.indexOf(":");
+    setFocus(el.dataset.rec.slice(0,i),el.dataset.rec.slice(i+1));
+  },true);
+})();
+
+// What is on screen, as the server is told it. The server checks every part against the
+// registry and the database before the assistant hears a word of it.
+function currentUiState(){
+  const page=getActivePageName();
+  const st={page,tab:page==="business"?_bizTab():null};
+  if(FOCUS)st.record={type:FOCUS.type,id:FOCUS.id};
+  return st;
+}
+function onNavigated(page){
+  if(!DIRQ.applying)FOCUS=null;
+  if(LIVE.state!=="idle"&&STAGE.voice&&!STAGE.view&&page!=="home")enterCompanion();
+  _liveScreenSoon();
+}
+
+async function focusRecord(type,id){
+  setFocus(type,id);
+  const until=Date.now()+5000;
+  let el=null;
+  while(!(el=_recEl(type,id))&&Date.now()<until)await _sleep(120);
+  if(!el)return false;
+  el.scrollIntoView({block:"center",behavior:_reducedMotion()?"auto":"smooth"});
+  _markRows();
+  return true;
+}
+
+// Directives play one after another with a short dwell, so a three-step request is three
+// visible steps. With reduced motion the dwell is as good as nothing.
+const DIRQ={items:[],playing:false,applying:false,done:[]};
 function handleUiDirective(d){
   if(!d||typeof d!=="object")return;
-  const view=String(d.view||"");
-  if(view==="close")closeStage();
-  else openStage(view,d.params||{});
+  DIRQ.items.push(d);
+  if(!DIRQ.playing)_playDirectives();
+}
+function whenDirectivesDone(fn){
+  if(DIRQ.playing)DIRQ.done.push(fn);else fn();
+}
+async function _playDirectives(){
+  DIRQ.playing=true;
+  try{
+    while(DIRQ.items.length){
+      const d=DIRQ.items.shift();
+      setOrbState("acting",d.title?`Opening ${d.title}`:undefined);
+      DIRQ.applying=true;
+      try{await applyDirective(d);}catch(_){}
+      DIRQ.applying=false;
+      // The dwell is between two things that are shown; "close" never waits.
+      const next=DIRQ.items[0];
+      if(next&&d.view!=="close"&&next.view!=="close")await _sleep(_reducedMotion()?30:1100);
+    }
+  }finally{
+    DIRQ.playing=false;DIRQ.applying=false;
+    const done=DIRQ.done.splice(0);
+    if(done.length)done.forEach(fn=>{try{fn();}catch(_){}});
+    else setOrbState(LIVE.state==="idle"?"idle":LIVE.state);
+  }
+}
+
+async function applyDirective(d){
+  if(!d.screen){
+    const view=String(d.view||"");
+    if(view==="close")closeStage();
+    else openStage(view,d.params||{});
+    return;
+  }
+  const reg=await screenRegistry();
+  const key=String(d.screen), spec=reg&&reg.screens&&reg.screens[key];
+  if(!spec||spec.kind!=="page"||!document.getElementById("p-"+key)){showToast("That screen is not one I can open","error");return;}
+  // The page takes over: a report on the stage closes, and in live voice the orb docks.
+  if(LIVE.state!=="idle")enterCompanion();
+  else if(STAGE.open)closeStage();
+  const f=d.filter||{}, rec=d.record&&d.record.type?d.record:null;
+  if(key==="business"){
+    if(spec.tabs.includes(d.tab)){BIZ.tab=d.tab;try{localStorage.setItem("founderOS_bizTab",d.tab);}catch(_){}}
+    BIZ.clientId=null;
+    if(f.segment!==undefined)BIZ.segment=String(f.segment);
+    if(f.show_closed!==undefined)BIZ.showClosed=!!f.show_closed;
+    if(f.show_paused!==undefined)BIZ.showPaused=!!f.show_paused;
+    if(rec){
+      if(rec.type==="client")BIZ.clientId=Number(rec.id);
+      else if(rec.parent&&rec.parent.type==="client")BIZ.clientId=Number(rec.parent.id);
+      if(rec.type==="lead"){BIZ.segment="";BIZ.showClosed=true;}     // nothing may hide the row
+      if(rec.type==="project")BIZ.showPaused=true;
+    }
+  }
+  if(key==="agents"&&!(rec&&rec.type==="agent"))closeAgentDetail();
+  nav(key,document.querySelector(`.nav-item[onclick*="nav('${key}'"]`));
+  if(key==="agents"&&rec&&rec.type==="agent")openAgentDetail(String(rec.id));
+  if(key==="history"&&f.q){const h=document.getElementById("hist-body");if(h){h.dataset.ready="1";historyView(h,String(f.q));}}
+  if(key==="syllabus"&&(f.paper||f.subject)&&!rec){
+    const want=f.paper?`[data-paper="${String(f.paper).replace(/[^A-Za-z0-9 ]/g,"")}"]`:`[data-subject="${String(f.subject).replace(/[^A-Za-z0-9 ]/g,"")}"]`;
+    const until=Date.now()+4000;let el=null;
+    while(!(el=document.querySelector("#sy-body "+want))&&Date.now()<until)await _sleep(120);
+    if(el)el.scrollIntoView({block:"start",behavior:_reducedMotion()?"auto":"smooth"});
+  }
+  if(rec)await focusRecord(rec.type,rec.id);
+}
+
+// A write that has just landed: mark the rows it made and read the page again, quietly.
+function onLiveChanges(changes){
+  if(!Array.isArray(changes)||!changes.length)return;
+  screenRegistry().then(reg=>{
+    changes.forEach(c=>{
+      const t=reg&&reg.tables&&reg.tables[c.table];
+      if(t&&c.action==="create"&&!c.undone)NEWROWS.add(`${t.type}:${c.record_id}`);
+    });
+    _afterWriteRefresh();
+  });
+}
+// Undo of a create takes its row out where it stands, before the page is read again.
+function _leaveRow(change){
+  const t=change&&SCREENREG&&SCREENREG.tables&&SCREENREG.tables[change.table];
+  const el=t&&change.action==="create"?_recEl(t.type,change.record_id):null;
+  if(!el)return Promise.resolve();
+  if(FOCUS&&el.dataset.rec===`${FOCUS.type}:${FOCUS.id}`)FOCUS=null;
+  el.classList.add("is-leaving");
+  return _sleep(_reducedMotion()?20:340).then(()=>{try{el.remove();}catch(_){}});
+}
+
+/* ── Companion mode: during live voice the orb docks in a corner and the page is in view.
+   The full-screen orb is what live voice shows on the home screen with nothing open. ── */
+const COMPANION={on:false};
+function enterCompanion(){
+  if(LIVE.state==="idle")return;
+  STAGE.voice=false;STAGE.open=false;STAGE.view=null;STAGE.params=null;
+  const st=document.getElementById("stage");
+  if(st)st.classList.remove("show");
+  _moveOrb(false);
+  COMPANION.on=true;
+  document.body.classList.add("companion-on");
+  placeDock();
+}
+function exitCompanion(){COMPANION.on=false;document.body.classList.remove("companion-on");}
+function expandCompanion(){
+  if(LIVE.state==="idle")return;
+  exitCompanion();
+  openVoiceStage();
+}
+
+// In live voice the model is told what is on screen when it changes. The line is written
+// by the server from what it checked; the browser only passes it on.
+let _liveScreenTimer=null;
+function _liveScreenSoon(){
+  if(LIVE.state==="idle")return;
+  clearTimeout(_liveScreenTimer);
+  _liveScreenTimer=setTimeout(_liveScreenChanged,500);
+}
+async function _liveScreenChanged(){
+  if(LIVE.state==="idle"||!LIVE.session)return;
+  try{
+    const r=await fetch(`${API_BASE}/voice/realtime/screen`,{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({ui_state:currentUiState()})});
+    if(!r.ok)return;
+    const d=await r.json();
+    if(d.line&&d.line!==LIVE.screenLine){
+      LIVE.screenLine=d.line;
+      _liveSend({type:"conversation.item.create",item:{type:"message",role:"system",content:[{type:"input_text",text:d.line}]}});
+    }
+  }catch(_){}
+}
+
+/* ── Voice: the daily limit card in Settings ── */
+async function loadVoiceSettings(){
+  const box=document.getElementById("set-voice"), badge=document.getElementById("set-voice-state");
+  if(!box)return;
+  try{
+    const v=await _bizGet("/voice/settings");
+    const used=Math.round(Number(v.used_seconds_today||0)/60), limit=Number(v.daily_limit_minutes||0);
+    if(badge){badge.textContent=v.over?"Limit reached":`${used} of ${limit} min today`;badge.className="badge "+(v.over?"badge--warn":"badge--muted");}
+    box.innerHTML=`<div class="field"><span class="field-label">Daily limit</span><div class="field-control">
+        <div class="seg" role="group" aria-label="Daily voice limit in minutes">${(v.choices||[15,30,60,120]).map(n=>`<button class="${limit===Number(n)?"is-on":""}" aria-pressed="${limit===Number(n)}" onclick="_bizTap(this,'PATCH','/voice/settings',{daily_limit_minutes:${Number(n)}},loadVoiceSettings)">${Number(n)}</button>`).join("")}</div></div></div>
+      <p class="hint">Minutes of live voice a day. Past the limit no new session starts and the talk bar offers typing instead. ${Number(v.sessions_today||0)} session${Number(v.sessions_today)===1?"":"s"} today, about $${Number(v.cost_usd_today||0).toFixed(2)}.</p>`;
+  }catch(e){
+    box.innerHTML=`<div class="empty">Waiting for the backend…</div>`;
+  }
 }
 
 /* ═══════════════════════════════════════════════════
@@ -4095,8 +4386,36 @@ function _liveTouch(){
   if(LIVE.silenceTimer)clearTimeout(LIVE.silenceTimer);
   const limit=((LIVE.session&&LIVE.session.silence_timeout_seconds)||120)*1000;
   LIVE.silenceTimer=setTimeout(()=>{
-    if(LIVE.state!=="idle"){showToast("Live session ended after 2 minutes of silence","info");stopLiveVoice();}
+    if(LIVE.state!=="idle"){showToast("Live session ended after 2 minutes of silence","info");stopLiveVoice("silence");}
   },limit);
+}
+
+// Metering. The server counts the seconds; the browser reports that the session is still
+// open and the running token totals, and is told when the daily limit has been reached.
+function _liveUsage(u){
+  if(!u)return;
+  const a=LIVE.usage=LIVE.usage||{audio_in_tokens:0,audio_out_tokens:0,text_in_tokens:0,text_out_tokens:0,cached_tokens:0};
+  const i=u.input_token_details||{}, o=u.output_token_details||{};
+  a.audio_in_tokens+=Number(i.audio_tokens||0);a.text_in_tokens+=Number(i.text_tokens||0);a.cached_tokens+=Number(i.cached_tokens||0);
+  a.audio_out_tokens+=Number(o.audio_tokens||0);a.text_out_tokens+=Number(o.text_tokens||0);
+}
+async function _liveHeartbeat(){
+  if(LIVE.state==="idle"||!LIVE.session)return;
+  try{
+    const r=await fetch(`${API_BASE}/voice/realtime/heartbeat`,{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({voice_session_id:LIVE.session.voice_session_id,usage:LIVE.usage||null})});
+    if(!r.ok)return;
+    const d=await r.json();
+    if(d.over||d.ended){_voiceLimitNotice(d.message||"Today's voice time is used up. You can keep typing.");stopLiveVoice("limit");}
+  }catch(_){}
+}
+// The talk bar says why voice is not available and puts the cursor where he can type.
+function _voiceLimitNotice(message){
+  const result=document.getElementById("ucmd-result"), inp=document.getElementById("ucmd-input");
+  if(result){result.style.display="block";result.innerHTML=`<div class="cmd-err">${escHtml(message)}</div>`;}
+  setOrbState("idle",message,8000);
+  showToast(message,"info");
+  if(inp)inp.focus();
 }
 
 function _liveSend(event){
@@ -4123,13 +4442,20 @@ async function _liveRunTool(call){
   try{
     const r=await fetch(`${API_BASE}/voice/realtime/tool`,{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({name:call.name,arguments:call.arguments,call_id:call.call_id,voice_session_id:LIVE.session?.voice_session_id,
-        user_turn:call.userTurn??LIVE.userTurn??0})});
+        user_turn:call.userTurn??LIVE.userTurn??0,ui_state:currentUiState()})});
     if(r.ok)payload=await r.json();
   }catch(_){}
   if(call.name==="request_send"||call.name==="confirm_action"||call.name==="cancel_action"||call.name==="propose_delete"){try{loadPendingActions(call.name==="request_send");}catch(_){}}
   _liveLine("act",`${call.name}: ${payload.summary||payload.result?.error||"done"}`);
-  if(payload.ui_directive)handleUiDirective(payload.ui_directive);
-  if(payload.changes&&payload.changes.length)LIVE.pendingChanges.push(...payload.changes);
+  // Screens play in the order the server gave them (a handed-over task may open several).
+  const dirs=Array.isArray(payload.ui_directives)&&payload.ui_directives.length?payload.ui_directives:(payload.ui_directive?[payload.ui_directive]:[]);
+  dirs.forEach(handleUiDirective);
+  if(payload.changes&&payload.changes.length){
+    LIVE.pendingChanges.push(...payload.changes);
+    LIVE.shownChanges=(LIVE.shownChanges||[]).concat(payload.changes);
+    showChanges(LIVE.shownChanges);          // Undo is on screen before he hears it is done
+    onLiveChanges(payload.changes);
+  }
   // Hand the result back to the model and let it continue speaking.
   _liveSend({type:"conversation.item.create",item:{type:"function_call_output",call_id:call.call_id,output:payload.output||JSON.stringify(payload.result)}});
   _liveSend({type:"response.create"});
@@ -4171,6 +4497,7 @@ function _liveHandleEvent(ev){
     _liveRunTool({call_id:ev.call_id,name:ev.name,arguments:ev.arguments,userTurn:LIVE.respTurn??LIVE.userTurn??0});
   }else if(t==="response.done"){
     _liveTouch();
+    _liveUsage(ev.response&&ev.response.usage);
     if(LIVE.state!=="acting")_liveSetState("listening","listening");
     // Writes may have landed — refresh panels like the typed path does.
     if(LIVE.pendingChanges.length===0){try{syncFromBackend();}catch(_){}}
@@ -4186,14 +4513,19 @@ async function startLiveVoice(){
   if(!window.RTCPeerConnection||!navigator.mediaDevices?.getUserMedia){showToast("Live voice needs a WebRTC-capable browser","error");return;}
   if(_voiceAudio&&!_voiceAudio.paused){_voiceAudio.pause();_voiceAudio=null;_voiceUI("idle");}
   _liveSetState("connecting","connecting");
-  openVoiceStage();
+  // On the home screen the orb takes the whole screen; on any other page it docks in a
+  // corner so the page stays in view.
+  if(getActivePageName()==="home")openVoiceStage();else enterCompanion();
   try{
     const sr=await fetch(`${API_BASE}/voice/realtime/session`,{method:"POST"});
     if(!sr.ok){
       const detail=(await sr.json().catch(()=>({})))?.detail||("HTTP "+sr.status);
+      if(sr.status===429){stopLiveVoice();_voiceLimitNotice(detail);return;}
       throw new Error(detail);
     }
     LIVE.session=await sr.json();
+    LIVE.usage=null;LIVE.shownChanges=[];LIVE.screenLine=null;
+    LIVE.beat=setInterval(_liveHeartbeat,Math.max(10,Number(LIVE.session.heartbeat_seconds)||30)*1000);
     LIVE.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
     const pc=new RTCPeerConnection();
     LIVE.pc=pc;
@@ -4204,7 +4536,7 @@ async function startLiveVoice(){
     const dc=pc.createDataChannel("oai-events");
     LIVE.dc=dc;
     dc.onmessage=e=>{try{_liveHandleEvent(JSON.parse(e.data));}catch(_){}};
-    dc.onopen=()=>{_liveSetState("listening","listening");_liveTouch();};
+    dc.onopen=()=>{_liveSetState("listening","listening");_liveTouch();_liveScreenSoon();};
     dc.onclose=()=>{if(LIVE.state!=="idle")stopLiveVoice();};
     pc.onconnectionstatechange=()=>{if(["failed","disconnected","closed"].includes(pc.connectionState)&&LIVE.state!=="idle")stopLiveVoice();};
     const offer=await pc.createOffer();
@@ -4226,8 +4558,15 @@ async function startLiveVoice(){
   }
 }
 
-function stopLiveVoice(){
+function stopLiveVoice(reason){
   if(LIVE.silenceTimer){clearTimeout(LIVE.silenceTimer);LIVE.silenceTimer=null;}
+  if(LIVE.beat){clearInterval(LIVE.beat);LIVE.beat=null;}
+  if(LIVE.session&&LIVE.session.voice_session_id){
+    // Tell the server the session is over so its seconds are counted to now, not to a timeout.
+    try{fetch(`${API_BASE}/voice/realtime/end`,{method:"POST",headers:{"Content-Type":"application/json"},keepalive:true,
+      body:JSON.stringify({voice_session_id:LIVE.session.voice_session_id,usage:LIVE.usage||null,reason:typeof reason==="string"?reason:"user"})}).catch(()=>{});}catch(_){}
+  }
+  exitCompanion();
   try{LIVE.dc&&LIVE.dc.close();}catch(_){}
   try{LIVE.pc&&LIVE.pc.close();}catch(_){}
   if(LIVE.stream){LIVE.stream.getTracks().forEach(t=>t.stop());}
@@ -4422,7 +4761,7 @@ function _leadRow(l){
   let action="";
   if(l.status==="contacted")action=`<button class="btn btn--sm" onclick="_bizTap(this,'POST','/leads/${id}/replied')">Replied</button>`;
   else if(l.status==="replied")action=`<button class="btn btn--primary btn--sm" onclick="_bizTap(this,'POST','/leads/${id}/convert')">Convert</button>`;
-  return `<div class="row row--wrap">
+  return `<div class="row row--wrap" data-rec="lead:${id}">
     <div class="row-main"><div class="row-title">${who}</div>${sub?`<div class="row-sub">${sub}</div>`:""}</div>
     ${score}${last}${action?`<div class="row-actions">${action}</div>`:""}
   </div>`;
@@ -4500,7 +4839,7 @@ function _projectRow(e){
   }else if(p.status==="delivered"){
     actions=`<button class="btn btn--sm" onclick="${status("closed")}">Close</button>`;
   }
-  return `<div class="row row--wrap">
+  return `<div class="row row--wrap" data-rec="project:${id}">
     <span class="badge badge--muted" title="Rank among active projects">${e.rank?Number(e.rank):"–"}</span>
     <span class="dot ${tone[p.health]||"success"}" title="Health: ${escHtml(p.health||"green")}"></span>
     <div class="row-main"><div class="row-title">${escHtml(p.title)}${p.client_name?` <span class="muted">· ${escHtml(p.client_name)}</span>`:""}${Number(p.priority)===1&&p.status==="active"?` <span class="badge badge--glow">In focus</span>`:""}</div>${line?`<div class="row-sub wrap">${line}</div>`:""}</div>
@@ -4576,7 +4915,7 @@ async function renderBrand(){
       :`<div class="empty">Not connected. Connect YouTube or import a LinkedIn export to see what is working.</div>`}
   </div>`;
 
-  const ideaRow=i=>`<div class="row row--wrap" id="idea-${Number(i.id)}">
+  const ideaRow=i=>`<div class="row row--wrap" id="idea-${Number(i.id)}" data-rec="content_idea:${Number(i.id)}">
       <div class="row-main"><div class="row-title wrap">${escHtml(i.title)}</div><div class="row-sub">${escHtml([i.platform?_platform(i.platform):"",i.format||"",_cap(i.status)].filter(Boolean).join(" · "))}</div></div>
       ${IDEA_NEXT[i.status]?`<div class="row-actions"><button class="btn btn--sm" onclick="ideaAdvance(${Number(i.id)},this)">${IDEA_NEXT[i.status]}</button></div>`:`<span class="badge badge--success">Posted</span>`}
     </div>`;
@@ -4683,7 +5022,7 @@ async function renderClients(){
   const rows=clients.map(c=>{
     const out=_moneyBy(c.outstanding), mrr=_moneyBy(c.mrr);
     const sub=[_cap(c.status),c.open_deals?`${Number(c.open_deals)} open deal${Number(c.open_deals)>1?"s":""}`:"",c.last_contact_at?`last contact ${_day(c.last_contact_at)}`:"no contact logged"].filter(Boolean).map(escHtml).join(" · ");
-    return `<div class="row row--tap row--wrap" role="button" tabindex="0" onclick="openClient(${Number(c.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openClient(${Number(c.id)})}">
+    return `<div class="row row--tap row--wrap" data-rec="client:${Number(c.id)}" role="button" tabindex="0" onclick="openClient(${Number(c.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openClient(${Number(c.id)})}">
       <span class="dot ${tone[c.health]||"success"}" title="Health: ${escHtml(c.health||"green")}"></span>
       <div class="row-main"><div class="row-title">${escHtml(c.name)}${c.company&&c.company!==c.name?` <span class="muted">· ${escHtml(c.company)}</span>`:""}</div><div class="row-sub">${sub}</div></div>
       <span class="row-meta">${out==="—"?"Nothing owed":escHtml(out)+" owed"}${mrr==="—"?"":" · "+escHtml(mrr)+"/mo"}</span>
@@ -4697,7 +5036,7 @@ async function renderClients(){
 }
 
 function openClient(id){BIZ.clientId=Number(id)||null;const c=document.getElementById("content");if(c)c.scrollTop=0;renderBusiness();}
-function closeClient(){BIZ.clientId=null;renderBusiness();}
+function closeClient(){BIZ.clientId=null;setFocus(null);renderBusiness();}
 
 async function renderClientDetail(id){
   let c;
@@ -4705,7 +5044,7 @@ async function renderClientDetail(id){
   catch(e){BIZ.clientId=null;throw e;}
   const tone={green:"badge--success",amber:"badge--warn",red:"badge--danger"};
   const head=`<div><button class="btn btn--sm" onclick="closeClient()">← All clients</button></div>
-  <div class="card">
+  <div class="card" data-rec="client:${Number(c.id)}">
     <div class="card-head"><div class="card-title"><span>${escHtml(c.name)}</span></div><span class="badge ${tone[c.health]||"badge--success"}">${escHtml(_cap(c.health||"green"))}</span></div>
     <div class="cluster">
       <span class="badge badge--muted">${escHtml(_cap(c.status))}</span>
@@ -4733,7 +5072,7 @@ async function renderClientDetail(id){
         if(next.includes(s))return `<button class="chip" title="Move to ${escHtml(s)}" onclick="_bizTap(this,'PATCH','/deals/${Number(d.id)}',{stage:'${s}'})">${escHtml(_cap(s))} →</button>`;
         return `<span class="chip is-dim">${escHtml(_cap(s))}</span>`;
       };
-      return `<div class="result">
+      return `<div class="result" data-rec="deal:${Number(d.id)}">
         <div class="cluster"><b>${escHtml(d.title)}</b>${d.amount!=null?`<span class="badge badge--muted">${escHtml(_money(d.amount,d.currency))}</span>`:""}${d.probability!=null?`<span class="badge badge--muted">${Number(d.probability)}%</span>`:""}${d.expected_close?`<span class="badge badge--muted">close ${escHtml(_day(d.expected_close))}</span>`:""}</div>
         <div class="chips mt-3">${DEAL_PATH.map(chip).join("")}${d.stage==="lost"||next.includes("lost")?chip("lost"):""}</div>
       </div>`;}).join(""):`<div class="empty">No deals yet.</div>`}
@@ -4745,7 +5084,7 @@ async function renderClientDetail(id){
     ${c.payments.length?`<div class="list">${c.payments.map(p=>{
       const open=p.status==="due"||p.status==="overdue";
       const when=p.status==="paid"?(p.paid_at?`paid ${_day(p.paid_at)}`:"paid"):(p.due_date?`due ${_day(p.due_date)}`:(p.due_trigger?`due on ${p.due_trigger}`:"no due date"));
-      return `<div class="row row--wrap">
+      return `<div class="row row--wrap" data-rec="payment:${Number(p.id)}">
         <div class="row-main"><div class="row-title">${escHtml(_money(p.amount,p.currency))} <span class="muted">· ${escHtml(p.title||"Payment")}</span></div><div class="row-sub">${escHtml(when)}</div></div>
         <span class="badge ${payTone[p.status]||"badge--muted"}">${escHtml(_cap(p.status))}</span>
         ${open?`<div class="row-actions"><button class="btn btn--primary btn--sm" onclick="_bizTap(this,'POST','/payments/${Number(p.id)}/paid')">Paid</button></div>`:""}
@@ -4837,7 +5176,7 @@ function _agentRow(a){
   const last=a.last_run;
   const sub=[a.schedule.effective,last&&last.summary?last.summary:"not run yet"].filter(Boolean).map(escHtml).join(" · ");
   const cost=_cents(a.cost_usd_month);
-  return `<div class="row row--tap row--wrap" role="button" tabindex="0" data-key="${escHtml(a.key)}" onclick="openAgentDetail(this.dataset.key)" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();openAgentDetail(this.dataset.key)}">
+  return `<div class="row row--tap row--wrap" role="button" tabindex="0" data-key="${escHtml(a.key)}" data-rec="agent:${escHtml(a.key)}" onclick="openAgentDetail(this.dataset.key)" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();openAgentDetail(this.dataset.key)}">
     <div class="row-main"><div class="row-title">${escHtml(a.name)} <span class="badge badge--muted">Phase ${escHtml(a.phase)}</span></div><div class="row-sub">${sub}</div></div>
     ${_agRunBadge(last?last.status:"")}
     ${cost?`<span class="row-meta" title="Model cost this month">${escHtml(cost)}</span>`:""}
@@ -5042,7 +5381,7 @@ function _applicationCard(a){
   const statusTone={researching:"badge--muted",preparing:"badge--glow",submitted:"badge--success",interview:"badge--purple",accepted:"badge--success",rejected:"badge--danger",withdrawn:"badge--muted"};
   const reqs=a.requirements||[], gaps=a.gaps||[];
   const sevTone={high:"badge--danger",medium:"badge--warn",low:"badge--muted"};
-  return `<div class="card" id="app-${id}">
+  return `<div class="card" id="app-${id}" data-rec="application:${id}">
     <div class="card-head"><div class="card-title"><span>${escHtml(a.name)}</span></div>
       <div class="cluster">${t.at_risk?`<span class="badge badge--danger">At risk</span>`:""}<span class="badge ${statusTone[a.status]||"badge--muted"}">${escHtml(_cap(a.status))}</span></div></div>
     ${a.institution||a.programme?`<p class="hint">${escHtml([a.institution,a.programme].filter(Boolean).join(" · "))}</p>`:""}

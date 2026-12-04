@@ -79,6 +79,8 @@ app.include_router(_notes.router)
 app.include_router(_syllabus.router)
 app.include_router(_briefing.router)
 app.include_router(_voice_realtime.router)
+import screens as _screens
+app.include_router(_screens.router)
 import conversation as _conversation
 app.include_router(_conversation.router)
 import leads as _leads
@@ -240,6 +242,9 @@ async def startup():
         run_m029(db)        # m029 — push_subscriptions, notifications.target, notification defaults
         from migrations.m030_vault_changes import run as run_m030
         run_m030(db)        # m030 — vault_changes
+        from migrations.m031_voice_metering import run as run_m031
+        run_m031(db)        # m031 — voice_sessions, voice_settings (row 1), audio prices on model_prices
+        llm.reset_routes()  # the audio prices the migration just added
         _validate_schema(engine)   # raises if any ORM column is absent from the live DB
         _seed_non_negotiables_if_empty(db)
         _verify_seed_integrity(db)

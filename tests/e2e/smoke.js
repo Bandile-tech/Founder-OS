@@ -24,7 +24,7 @@
  * Env: PORT (default 8765), HEADED=1 to watch, KEEP=1 to leave the server running,
  * PW_CHANNEL=msedge (or chrome) to use an installed browser instead of Playwright's Chromium.
  */
-const { spawn } = require("child_process");
+const { spawn, spawnSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -171,7 +171,8 @@ async function api(token, method, p, body, isForm) {
     // ── 4. show_view directive opens the stage (as the orchestrator would emit it) ──
     console.log("4. stage via show_view directive");
     await page.evaluate(() => handleUiDirective({ view: "syllabus", params: { paper: "S1" } }));
-    await page.waitForTimeout(1200);
+    await page.waitForSelector("#stage-body .sy-code", { timeout: 15000 });   // the view loads from the backend
+    await page.waitForTimeout(300);
     const stage = await page.evaluate(() => ({
       shown: document.getElementById("stage").classList.contains("show"),
       title: document.getElementById("stage-title").textContent,
@@ -209,15 +210,33 @@ async function api(token, method, p, body, isForm) {
     // Money that waits for a milestone, recorded through the tool bridge (it only ever
     // arrives in conversation).
     const tool = (name, args) => api(token, "POST", "/voice/realtime/tool", { name, arguments: args });
-    await tool("record_payment", { client: "Smoke Test Bakery", amount: 800, status: "due", due_trigger: "on go-live", title: "Balance" });
-    await tool("add_recurring", { client: "Smoke Test Bakery", amount: 450, frequency: "monthly", start_trigger: "from go-live" });
+    // A tool that voice does not carry (it reaches those through delegate, which needs a
+    // model) is run straight against the smoke database.
+    const direct = (...calls) => {
+      // One process for all the calls: loading the backend is the slow part. If a tool ever
+      // sticks, the child prints where and exits rather than hanging the run.
+      const code = "import sys, os, json, faulthandler; faulthandler.dump_traceback_later(170, exit=True); " +
+        "from database import SessionLocal; import orchestrator_tools as ot; db = SessionLocal(); " +
+        "res = [ot.run_tool(n, a, db)[0] for n, a in json.loads(sys.argv[1])]; db.close(); " +
+        "bad = [r for r in res if isinstance(r, dict) and r.get('error')]; " +
+        "print('TOOLS', 'error ' + json.dumps(bad, default=str) if bad else 'ok', flush=True); os._exit(0)";
+      const out = spawnSync(PYTHON, ["-c", code, JSON.stringify(calls)],
+        { cwd: path.join(ROOT, "backend"), env, encoding: "utf8", timeout: 180000 });
+      if (!/TOOLS ok/.test(out.stdout || "")) {
+        failures++;
+        console.log(`  ✗ seeding ${calls.map((c) => c[0]).join(", ")} failed: ${(out.stdout || "").slice(-300)} ${(out.stderr || "").slice(-800)}`);
+      }
+      return out;
+    };
+    direct(["record_payment", { client: "Smoke Test Bakery", amount: 800, status: "due", due_trigger: "on go-live", title: "Balance" }],
+      ["add_recurring", { client: "Smoke Test Bakery", amount: 450, frequency: "monthly", start_trigger: "from go-live" }]);
     await page.evaluate((id) => openClient(id), cl.json.id);
     await page.waitForSelector("#biz-body .card:has-text('Recurring')", { timeout: 15000 });
     check((await page.locator("#biz-body .row", { hasText: "due on go-live" }).count()) === 1, "a payment waiting for go-live shows no date");
     const recRow = page.locator("#biz-body .card:has-text('Recurring') .row");
     check((await recRow.count()) === 1 && /K450/.test(await recRow.textContent()) && /Pending/.test(await recRow.textContent()) && /starts on go-live/.test(await recRow.textContent()),
       "the recurring amount is listed as pending until go-live");
-    await tool("mark_milestone", { client: "Smoke Test Bakery", milestone: "went live" });
+    direct(["mark_milestone", { client: "Smoke Test Bakery", milestone: "went live" }]);
     const live = (await api(token, "GET", `/clients/${cl.json.id}`)).json;
     check(live.payments.find((p) => p.title === "Balance").due_date === today && live.recurring[0].status === "active",
       "marking go-live dated the payment and started the recurring amount");
@@ -292,6 +311,58 @@ async function api(token, method, p, body, isForm) {
     await page.waitForTimeout(1200);
     ideaNow = (await api(token, "GET", "/brand/ideas")).json.find((i) => i.id === idea.json.id);
     check(ideaNow.status === "scheduled" && ideaNow.scheduled_for === today, "scheduling asked for a day and set it");
+
+    // ── 10. Jarvis: the assistant opens a screen, lands on a record, rows patch live ──
+    console.log("10. jarvis: open_screen directives, record focus, live rows, ui_state");
+    const opened = (await tool("open_screen", { screen: "crm" })).json;
+    check(opened.ui_directive && opened.ui_directive.screen === "business" && opened.ui_directive.tab === "clients", "the bridge turns \"crm\" into Business › Clients");
+    await page.evaluate(() => nav("home", document.querySelector(".nav-item[onclick*=\"nav('home'\"]")));
+    await page.evaluate((d) => handleUiDirective(d), opened.ui_directive);
+    await page.waitForSelector("#p-business.active #biz-tabs .tab.is-on:has-text('Clients')", { timeout: 15000 });
+    check(true, "a page directive opened Business on the Clients tab");
+
+    const byName = (await tool("open_screen", { record: "Smoke Test Bakery" })).json;
+    await page.evaluate((d) => handleUiDirective(d), byName.ui_directive);
+    await page.waitForSelector(`#biz-body [data-rec="client:${cl.json.id}"].is-focus`, { timeout: 15000 });
+    check(true, "opening a client by name lands on it, highlighted");
+    const state = await page.evaluate(() => currentUiState());
+    check(state.page === "business" && state.tab === "clients" && state.record && state.record.type === "client" && String(state.record.id) === String(cl.json.id), "ui_state names the page, the tab and the open record");
+
+    // A write lands while the Clients list is open: the row appears without a reload, and
+    // Undo takes it away in place.
+    await page.evaluate(() => handleUiDirective({ screen: "business", tab: "clients", title: "Business › Clients" }));
+    await page.waitForSelector(`#biz-body .row[data-rec="client:${cl.json.id}"]`, { timeout: 15000 });
+    await page.evaluate(() => { window.__jarvisMark = true; });
+    const made = (await tool("create_client", { name: "Smoke Live Row Ltd" })).json;
+    const madeChange = (made.changes || []).find((c) => c.table === "clients" && c.action === "create");
+    check(!!madeChange, "creating a client returns its change");
+    await page.evaluate((changes) => { showChanges(changes); onLiveChanges(changes); }, made.changes);
+    await page.waitForSelector(`#biz-body .row[data-rec="client:${madeChange.record_id}"]`, { timeout: 15000 });
+    check(await page.evaluate(() => window.__jarvisMark === true), "the new row appeared without a reload");
+    await page.locator(`#chg-${madeChange.id} .chg-undo`).click();
+    await page.waitForSelector(`#biz-body .row[data-rec="client:${madeChange.record_id}"]`, { state: "detached", timeout: 15000 });
+    await page.waitForTimeout(1500);
+    check((await page.locator(`#biz-body .row[data-rec="client:${madeChange.record_id}"]`).count()) === 0, "Undo removed the row in place and it stayed gone");
+
+    // Three directives play in order, each one visible before the next.
+    const seenPages = await page.evaluate(async () => {
+      const seen = [];
+      [{ screen: "budget", title: "Budget" }, { screen: "applications", title: "Applications" }, { screen: "business", tab: "pipeline", title: "Business › Pipeline" }].forEach(handleUiDirective);
+      await new Promise((res) => {
+        const tick = setInterval(() => {
+          const p = getActivePageName();
+          if (seen[seen.length - 1] !== p) seen.push(p);
+          if (!DIRQ.playing) { clearInterval(tick); res(); }
+        }, 40);
+      });
+      return seen;
+    });
+    check(seenPages.join(">") === "budget>applications>business", `three directives played in order (${seenPages.join(">")})`);
+    check((await page.evaluate(() => _bizTab())) === "pipeline", "the last step landed on the Pipeline tab");
+    check((await page.locator("#p-guide .companion.is-sample").count()) === 1 && (await page.locator("#p-guide .row.is-focus").count()) === 1, "the Design Guide shows the companion orb and the focused row");
+    await page.evaluate(() => openSettings());
+    await page.waitForSelector("#set-voice .seg button.is-on", { timeout: 15000 });
+    check((await page.locator("#set-voice .seg button.is-on").textContent()).trim() === "30", "Settings shows the daily voice limit");
 
     check(pageErrors.length === 0, `no page errors (${pageErrors.join("; ") || "none"})`);
   } catch (e) {

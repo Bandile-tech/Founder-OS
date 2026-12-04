@@ -408,7 +408,8 @@ def get_orchestrator_response(messages: list, db, max_rounds: int = 6,
       {"type": "tool_call", "tool": "...", "args": {...}}
       {"type": "tool_result", "tool": "...", "summary": "...", "error": bool}
       {"type": "error", "content": "..."}            (only when the model call fails)
-      {"type": "ui", "directive": {"view": "...", "params": {...}}}   (show_view)
+      {"type": "change", "changes": [...]}            (what a tool just wrote, as it happens)
+      {"type": "ui", "directive": {"view": "...", "params": {...}}}   (show_view, open_screen)
       {"type": "final", "content": "...", "changes": [...]}
     """
     import orchestrator_tools
@@ -421,6 +422,7 @@ def get_orchestrator_response(messages: list, db, max_rounds: int = 6,
         convo.append(ctx_msg)
     convo += list(messages)
     final_text = ""
+    seen_changes = len(change_log.current_batch_changes(db))
 
     def _final(text):
         return {"type": "final", "content": text, "changes": change_log.current_batch_changes(db)}
@@ -506,6 +508,12 @@ def get_orchestrator_response(messages: list, db, max_rounds: int = 6,
                 result, summary = {"error": "The tool failed."}, "The tool failed."
             is_error = isinstance(result, dict) and "error" in result
             yield {"type": "tool_result", "tool": name, "summary": summary, "error": is_error}
+            # What this tool wrote, the moment it wrote it: the open screen patches itself
+            # while the turn is still running (the final event still carries the whole list).
+            written = change_log.current_batch_changes(db)
+            if len(written) > seen_changes:
+                yield {"type": "change", "changes": written[seen_changes:]}
+                seen_changes = len(written)
             if isinstance(result, dict) and result.get("ui_directive"):
                 # Only a view name + parameters ever reach the client — the frontend owns rendering.
                 yield {"type": "ui", "directive": result["ui_directive"]}

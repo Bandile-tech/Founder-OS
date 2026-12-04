@@ -531,6 +531,12 @@ def propose_delete(db, table: str, record_id: int, reason: str | None = None):
 def confirm_action(db, pending_id: int):
     """Execute a pending action after the user has explicitly confirmed it."""
     import actions
+    if db.info.get("delegated"):
+        # A turn handed over by the voice model is not Bandile speaking: it can prepare and
+        # propose, never approve. Voice confirms only through the spoken-yes rule.
+        refusal = ("a handed-over turn cannot confirm anything. Tell Bandile what is waiting; "
+                   "he confirms by saying yes to you or by tapping Confirm")
+        return {"executed": False, "error": refusal, "id": int(pending_id)}, f"not executed: {refusal}"
     result = actions.confirm_action(db, int(pending_id))
     if result.get("executed"):
         return result, f"done: {result['summary']}"
@@ -965,6 +971,12 @@ def _readable(name: str, result):
     if name == "cancel_action":
         return {"cancelled": result["summary"]}
     if name == "show_view":
+        return {"on screen": result.get("message")}
+    if name == "open_screen":
+        if result.get("ambiguous"):
+            return {"not opened": f"Several records could be '{result.get('asked_for')}'.",
+                    "candidates": [f"{c['name']} ({c['type'].replace('_', ' ')} {c['id']})" for c in result["candidates"]],
+                    "next step": "Ask Bandile which one he means, then call open_screen with its record_type and record_id."}
         return {"on screen": result.get("message")}
     if name == "add_todos":
         return {"added": [f"{t['text']} (task {t['id']})" for t in result.get("todos", [])]}
@@ -3474,4 +3486,53 @@ _register(
     "It lists files only: to say what a note contains, search for it with "
     "query_cold_archive. Read-only.",
     {"days": _int("How many days back, counting today as 1 (default 1; 7 for this week; at most 90).")},
+)
+
+
+# ── Jarvis Stage 1: screen control ───────────────────────────
+
+def open_screen(db, screen=None, tab=None, record_type=None, record=None, record_id=None, filter=None):
+    """Open one of the app's real screens, optionally on a tab, a record or a filter."""
+    import screens
+    return screens.open_screen(db, screen=screen, tab=tab, record_type=record_type, record=record,
+                               record_id=record_id, filter=filter)
+
+
+def _screen_names() -> str:
+    import screens
+    return ", ".join(screens.page_names())
+
+
+def _record_types() -> list:
+    import screens
+    return sorted(screens.RECORDS)
+
+
+_register(
+    "open_screen",
+    lambda db, a: open_screen(db, screen=a.get("screen"), tab=a.get("tab"), record_type=a.get("record_type"),
+                              record=a.get("record"), record_id=a.get("record_id"), filter=a.get("filter")),
+    "Open one of the app's screens in front of Bandile: the app goes there and he watches it. Use it "
+    "whenever he says open, go to, show or take me to a page or a record ('open my CRM' is screen "
+    "business with tab clients; 'open Bel Baby Shop' is record 'Bel Baby Shop' with no screen). "
+    "Screens: " + _screen_names() + ". Tabs on business: pipeline, clients, portfolio, brand. "
+    "To land on one record give its name in record (and record_type when you know it); it is "
+    "scrolled to and highlighted. When several records match you get candidates: ask which one. "
+    "Send names and ids only, never HTML.",
+    {"screen": _str("The screen to open. Leave out when a record is named."),
+     "tab": _str("A tab on that screen, when it has tabs."),
+     "record_type": _str("The kind of record to land on.", _record_types()),
+     "record": _str("The record's name, or part of it."),
+     "record_id": {"type": "string", "description": "The record's id, when you already know it (with record_type)."},
+     "filter": {"type": "object", "description": "Optional filter for the screen.", "properties": {
+         "segment": _str("Lead segment (business, pipeline tab)."),
+         "show_closed": {"type": "boolean", "description": "Show closed leads (pipeline)."},
+         "show_paused": {"type": "boolean", "description": "Show paused projects (portfolio)."},
+         "subject": _str("Subject name or code (syllabus)."),
+         "paper": _str("Paper such as S1 (syllabus)."),
+         "q": _str("Search words (history)."),
+         "days": _int("Look-ahead days (deadlines)."),
+         "limit": _int("How many changes (changes)."),
+         "title": _str("Note title (note)."),
+     }}},
 )

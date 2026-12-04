@@ -103,6 +103,8 @@ class UnifiedInputRequest(BaseModel):
     text: str
     session_id: str
     context: Optional[Dict[str, Any]] = None
+    # What is on screen: {"page", "tab", "record": {"type", "id"}}. Checked by screens.validate_ui_state.
+    ui_state: Optional[Dict[str, Any]] = None
 
 
 class ChatRequest(BaseModel):
