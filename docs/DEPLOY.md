@@ -157,6 +157,57 @@ Run it once by hand (Actions → Founder OS jobs tick → Run workflow) and chec
 screen shows "Last scheduled run". A run that fails with 503 means the Render side is missing;
 401 means the two values differ.
 
+**The five-minute tick (optional until the Jarvis staff ship; ADR-0005).** Four steps in the
+Supabase dashboard, done by you. Nothing in the app does them. They make Supabase call
+`POST /jobs/tick` every five minutes from 05:00 to 23:00 Lusaka. The three GitHub wakes above
+stay as they are.
+1. **Switch the two extensions on.** Integrations → Cron → enable (this is `pg_cron`). Then
+   Database → Extensions → search `pg_net` → enable. If either is missing or asks for a paid
+   plan, stop here and use the fallback below. (Supabase's pages name no plan limit for
+   either, but none says "included on Free" in so many words, so this step is the test.)
+2. **Store the token.** SQL Editor → run, with the same value Render has as `JOBS_TOKEN`:
+   ```sql
+   select vault.create_secret('PASTE-THE-JOBS-TOKEN-HERE', 'jobs_token');
+   ```
+3. **Schedule the call.** SQL Editor → run, with your Render URL (no trailing slash):
+   ```sql
+   select cron.schedule(
+     'founder-os-tick',
+     '*/5 3-20 * * *',          -- UTC: 05:00 to 22:55 in Lusaka
+     $$
+     select net.http_post(
+       url := 'https://YOUR-RENDER-URL/jobs/tick',
+       headers := jsonb_build_object(
+         'X-Jobs-Token',
+         (select decrypted_secret from vault.decrypted_secrets where name = 'jobs_token')),
+       timeout_milliseconds := 5000
+     );
+     $$
+   );
+   ```
+4. **Check it.** Ten minutes later, between 05:00 and 23:00 Lusaka:
+   ```sql
+   select status, return_message, start_time from cron.job_run_details order by start_time desc limit 5;
+   select status_code, created from net._http_response order by created desc limit 5;
+   ```
+   The first should say `succeeded` every five minutes and the second `200`. A `401` means
+   the token in step 2 differs from Render's; `503` means Render has no `JOBS_TOKEN`. The
+   Agents page should show a last tick a few minutes old.
+
+To stop it: `select cron.unschedule('founder-os-tick');`. To change the token: delete the
+secret in Vault (Project Settings → Vault) and repeat step 2.
+
+Cost: Render is awake about 18 hours a day, roughly 558 of the 750 free instance hours a
+month. This holds only while the backend is the one free web service in the workspace.
+
+Fallback, if step 1 fails: in `.github/workflows/jobs-tick.yml` replace the three `cron`
+lines with `- cron: "*/5 3-20 * * *"` and push. Same cost, less punctual (GitHub starts
+scheduled runs 5 to 20 minutes late).
+
+**Live voice.** m031 adds the voice tables and seeds a daily limit of 30 minutes. Change it
+in Settings → Voice (15, 30, 60 or 120). Past the limit no session is started and the talk
+bar offers typing. The startup log gains `[m031] Voice metering ready`.
+
 **Notifications on your phone.**
 1. On any machine with the backend's Python environment: `python tools/vapid_keys.py`. Set the
    two lines it prints on Render as `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. Optionally set
