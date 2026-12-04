@@ -152,18 +152,25 @@ random characters, for example `openssl rand -hex 32`):
 2. In the repository: Settings → Secrets and variables → Actions → add `JOBS_TOKEN`, and
    `FOUNDER_OS_URL` (the Render URL, no trailing slash).
 
-The workflow `Founder OS jobs tick` then runs at 05:45, 12:30 and 19:45 Lusaka time.
+The workflow `Founder OS jobs tick` then runs every five minutes from 05:00 to 23:00 Lusaka
+time (see "The five-minute tick" below).
 Run it once by hand (Actions → Founder OS jobs tick → Run workflow) and check that the home
 screen shows "Last scheduled run". A run that fails with 503 means the Render side is missing;
 401 means the two values differ.
 
-**The five-minute tick (optional until the Jarvis staff ship; ADR-0005).** Four steps in the
-Supabase dashboard, done by you. Nothing in the app does them. They make Supabase call
-`POST /jobs/tick` every five minutes from 05:00 to 23:00 Lusaka. The three GitHub wakes above
-stay as they are.
+**The five-minute tick (ADR-0005).** Once this is on `main`, the workflow `Founder OS jobs
+tick` runs every five minutes from 05:00 to 23:00 Lusaka instead of three times a day. You
+do nothing: it uses the same two repository secrets. GitHub starts runs late when busy, so
+read it as "about every five minutes". Render is then awake about 18 hours a day, roughly
+558 of the 750 free instance hours a month, which holds only while the backend is the one
+free web service in the workspace.
+
+*The Supabase alternative (more punctual, not switched on).* Supabase's pages name no plan
+limit for `pg_cron` or `pg_net`, but none says they are on the Free plan, so the build did
+not rely on it. If you want it, these are the four steps, done by you in the dashboard:
 1. **Switch the two extensions on.** Integrations → Cron → enable (this is `pg_cron`). Then
    Database → Extensions → search `pg_net` → enable. If either is missing or asks for a paid
-   plan, stop here and use the fallback below. (Supabase's pages name no plan limit for
+   plan, stop here: the GitHub schedule is already doing the job. (Supabase's pages name no plan limit for
    either, but none says "included on Free" in so many words, so this step is the test.)
 2. **Store the token.** SQL Editor → run, with the same value Render has as `JOBS_TOKEN`:
    ```sql
@@ -197,12 +204,9 @@ stay as they are.
 To stop it: `select cron.unschedule('founder-os-tick');`. To change the token: delete the
 secret in Vault (Project Settings → Vault) and repeat step 2.
 
-Cost: Render is awake about 18 hours a day, roughly 558 of the 750 free instance hours a
-month. This holds only while the backend is the one free web service in the workspace.
-
-Fallback, if step 1 fails: in `.github/workflows/jobs-tick.yml` replace the three `cron`
-lines with `- cron: "*/5 3-20 * * *"` and push. Same cost, less punctual (GitHub starts
-scheduled runs 5 to 20 minutes late).
+If you switch Supabase on, put the three daily wakes back in
+`.github/workflows/jobs-tick.yml` (`45 3 * * *`, `30 10 * * *`, `45 17 * * *`) so only one
+clock ticks every five minutes.
 
 **Live voice.** m031 adds the voice tables and seeds a daily limit of 30 minutes. Change it
 in Settings → Voice (15, 30, 60 or 120). Past the limit no session is started and the talk

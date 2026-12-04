@@ -311,8 +311,9 @@ on new tables. No destructive migrations.
   row; past the daily limit (`voice_settings`, set in Settings) the mint endpoint answers
   429 and the talk bar offers typing. A session nobody ended closes itself after 90 seconds
   of silence from the browser.
-- **Proactive delivery**: GitHub Actions wakes the backend at 05:45, 12:30 and 19:45 Lusaka
-  time. Web Push is the first channel; Telegram is paused (built, not extended). The briefing
+- **Proactive delivery**: GitHub Actions calls `POST /jobs/tick` about every five minutes
+  from 05:00 to 23:00 Lusaka time (ADR-0005); the briefing and the midday and evening
+  checks keep their own times. Web Push is the first channel; Telegram is paused (built, not extended). The briefing
   shows when the schedule last ran and raises an alert past 26 hours.
 - **Live vault**: a push to the vault repository re-reads only the changed files; once a day
   the assistant's notes are written to the vault folder `Founder OS/`, which is never indexed.

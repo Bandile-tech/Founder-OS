@@ -1704,8 +1704,10 @@ Decisions:
   seconds a silent session is allowed.
 - The limit is checked before a session is minted, and again on every heartbeat (20 s), so
   a running session stops within about 20 seconds of reaching it.
-- The tick moves to every five minutes, 05:00 to 23:00 Lusaka, from Supabase (ADR-0005).
-  The steps are in `docs/DEPLOY.md` for Bandile to do; nothing here touches Supabase.
+- The tick moves to every five minutes, 05:00 to 23:00 Lusaka (ADR-0005), on the GitHub
+  schedule. Supabase's docs do not say `pg_cron` and `pg_net` are on the Free plan, so by
+  Bandile's rule the GitHub schedule is used; the four Supabase steps are in
+  `docs/DEPLOY.md` should he want them. Nothing here touches Supabase.
 - Wake word: the space bar only (Stage 6). No sherpa-onnx spike.
 
 Cost of the prompt edit: the orchestrator prompt gained one line and the tool block one
@@ -1717,5 +1719,5 @@ voice set, delegate), section 10 of `tests/e2e/smoke.js` (the browser side).
 
 Not verified: live voice with real audio (the companion orb during a session, the screen
 line reaching the real-time model, three spoken steps playing in order). The live check is
-in the pull request. The Supabase steps have not been run. The suite was not run on
+in the pull request. The five-minute schedule starts only once this is on `main`. The suite was not run on
 PostgreSQL here (the workflow runs it).
