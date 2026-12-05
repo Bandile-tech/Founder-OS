@@ -83,6 +83,10 @@ import screens as _screens
 app.include_router(_screens.router)
 import conversation as _conversation
 app.include_router(_conversation.router)
+import pipeline as _pipeline
+app.include_router(_pipeline.router)      # before leads: /leads/today must not reach /leads/{id}
+import lead_import as _lead_import
+app.include_router(_lead_import.router)
 import leads as _leads
 app.include_router(_leads.router)
 import outreach as _outreach
@@ -244,6 +248,10 @@ async def startup():
         run_m030(db)        # m030 — vault_changes
         from migrations.m031_voice_metering import run as run_m031
         run_m031(db)        # m031 — voice_sessions, voice_settings (row 1), audio prices on model_prices
+        from migrations.m032_lead_pipeline import run as run_m032
+        run_m032(db)        # m032 — leads: stage and the lead card; clients: special_terms, referral_asked_at
+        from migrations.m033_today_thread_import import run as run_m033
+        run_m033(db)        # m033 — today_snoozes, communications.import_key, lead_imports import columns
         llm.reset_routes()  # the audio prices the migration just added
         _validate_schema(engine)   # raises if any ORM column is absent from the live DB
         _seed_non_negotiables_if_empty(db)

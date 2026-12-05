@@ -1,0 +1,8 @@
+{
+  "code": "zzq", "status": "skip_not_a_shop", "skip_reason": "Not a shop: a personal page",
+  "history": [{"at": "2030-01-12T08:10:00.000Z", "status": "queued"}],
+  "business": "Quiet Corner Page", "handle": "quietcorner", "contact": "@quietcorner",
+  "sector": "Other", "town": "Lusaka", "score": 5,
+  "evidence": {"problem": "None found", "link": "https://www.instagram.com/quietcorner/", "stated_by": "Customers"},
+  "outreach": {"channel": "TikTok DM to @quietcorner", "message": "Hello"}
+}

@@ -1521,7 +1521,9 @@ _LEAD_FIELDS = ("name", "company", "role", "email", "phone", "whatsapp", "linked
 
 
 def _lead_brief(lead) -> dict:
+    import pipeline
     return {"id": lead.id, "name": lead.name, "company": lead.company, "segment": lead.segment,
+            "stage": pipeline.STAGE_LABELS.get(lead.stage or "new", "New"),
             "status": lead.status, "qualification_score": lead.qualification_score,
             "email": lead.email, "whatsapp": lead.whatsapp or lead.phone,
             "location": lead.location, "next_follow_up": lead.next_follow_up_at}
@@ -1543,12 +1545,91 @@ def add_lead(db, **fields):
 
 
 def find_leads(db, query: str | None = None, segment: str | None = None,
-               status: str | None = None, limit: int = 10):
-    """Read-only list of leads for the model."""
+               status: str | None = None, limit: int = 10, stage: str | None = None,
+               view: str | None = None):
+    """Read-only list of leads for the model. ``view="today"`` is the Today list: who is
+    waiting for a reply, who is due a follow-up, and the rest of what needs him."""
     import leads
-    rows = leads.find_leads(db, query=query, segment=segment, status=status, limit=limit)
+    import pipeline
+    if view == "today":
+        data = pipeline.today(db, ready_limit=limit)
+        sections = [{"section": s["title"], "count": s["count"],
+                     "items": [{"id": i["id"], "name": i["title"], "detail": i["sub"], "due": i.get("due")}
+                               for i in s["items"][:max(1, int(limit))]]}
+                    for s in data["sections"] if s["count"]]
+        line = pipeline.today_line(data["counts"]) or "nothing needs you in the pipeline today"
+        return {"today": sections, "summary": line, "total": data["total"]}, line
+    if stage and pipeline.stage_key(stage) is None:
+        msg = f"unknown stage '{stage}'. Stages: {', '.join(pipeline.STAGE_LABELS.values())}"
+        return {"error": msg}, msg
+    rows = leads.find_leads(db, query=query, segment=segment, status=status, limit=limit, stage=stage)
     return ({"leads": [_lead_brief(l) for l in rows], "count": len(rows)},
             f"{len(rows)} lead(s) found")
+
+
+_UPDATE_LEAD_FIELDS = ("owner_name", "handle", "platform", "facebook_url", "tiktok_url", "instagram_url",
+                       "followers", "origin", "message_format", "evidence_problem", "evidence_link",
+                       "demo_url", "offer_url", "next_action")
+
+
+def update_lead(db, lead, stage: str | None = None, reason: str | None = None,
+                retry_on: str | None = None, referred_by: str | None = None, town: str | None = None,
+                sector: str | None = None, whatsapp: str | None = None, **fields):
+    """Move a lead to a stage, or fill in its card. Never sends anything."""
+    import business_common
+    import change_log
+    import crm
+    import leads
+    import pipeline
+    target, problem = _pick_lead(db, lead)
+    if target is None:
+        return problem
+    retry = None
+    if retry_on:
+        retry = business_common.parse_day(retry_on)
+        if retry is None:
+            msg = f"could not read the date '{retry_on}'"
+            return {"error": msg}, msg
+    referrer = None
+    if referred_by:
+        referrer, scored = crm.find_client(db, referred_by)
+        if referrer is None:
+            if scored:
+                return _ambiguous("client", referred_by, scored, _client_label)
+            msg = f"no client matches '{referred_by}'"
+            return {"error": msg}, msg
+    changes = []
+    with change_log.batch_scope(db, "assistant"):
+        before = change_log.snapshot(target)
+        card = {k: v for k, v in fields.items() if k in _UPDATE_LEAD_FIELDS and v not in (None, "")}
+        pipeline.apply_fields(target, card)
+        plain = leads._clean({"location": town, "segment": sector, "whatsapp": whatsapp})
+        for key, value in plain.items():
+            setattr(target, key, value)
+        if referrer is not None:
+            target.referred_by_client_id, target.origin = referrer.id, "referral"
+        if change_log.snapshot(target) != before:
+            target.updated_at = datetime.utcnow()
+            changes.append(change_log.record_update(db, target, before, f"Updated lead: {target.name[:70]}"))
+        if stage:
+            try:
+                changes += pipeline.set_stage(db, target, stage, reason=reason, retry_on=retry)["changes"]
+            except ValueError as exc:
+                db.rollback()
+                return {"error": str(exc)}, str(exc)
+        elif retry is not None or reason:
+            again = change_log.snapshot(target)
+            if retry is not None:
+                target.next_follow_up_at = retry
+            if reason and target.stage in ("later", "lost"):
+                target.stage_reason = reason.strip()
+            changes.append(change_log.record_update(db, target, again, f"Updated lead: {target.name[:70]}"))
+        db.commit()
+    changes = [c for c in changes if c]
+    if not changes:
+        return {**_lead_brief(target), "note": "nothing changed"}, f"nothing to change on {target.name}"
+    result = {**_lead_brief(target), "stage_reason": target.stage_reason, "changes": changes}
+    return result, f"{target.name} → {result['stage']}" if stage else f"updated lead {target.name}"
 
 
 _register(
@@ -1574,9 +1655,13 @@ _register(
 _register(
     "find_leads",
     lambda db, a: find_leads(db, query=a.get("query"), segment=a.get("segment"),
-                             status=a.get("status"), limit=int(a.get("limit", 10))),
-    "List leads from the prospect database. Read-only.",
+                             status=a.get("status"), limit=int(a.get("limit", 10)),
+                             stage=a.get("stage"), view=a.get("view")),
+    "List leads from the prospect database, or the pipeline's Today list. Read-only.",
     {
+        "view": _str("'today' for who needs him today: replies waiting, follow-ups due, first contacts.",
+                     ["today"]),
+        "stage": _str("Pipeline stage, e.g. 'Contacted', 'In conversation', 'Later'."),
         "query": _str("Part of a name or company."),
         "segment": _str("Segment to filter by."),
         "status": _str("Lead status.", ["new", "qualified", "disqualified", "contacted",
@@ -1653,6 +1738,20 @@ def log_communication(db, who: str, summary: str, channel: str = "whatsapp",
             if lead_scored:
                 return _ambiguous("lead", who, lead_scored, lambda l: l.name)
             return {"error": f"no client or lead matches '{who}'"}, f"no client or lead matches '{who}'"
+    if lead is not None and (summary or "").strip():
+        # A lead's thread drives its stage: their message is a reply, his is a contact.
+        import pipeline
+        with change_log.batch_scope(db, "assistant"):
+            if direction == "in":
+                moved = leads.log_reply(db, lead, summary, channel)
+            else:
+                moved = pipeline.record_contact(db, lead, text=summary, channel=channel, when=occurred,
+                                                source="conversation")
+            db.commit()
+        result = {"with": lead.name, "channel": channel if channel in crm.CHANNELS else "other",
+                  "direction": "in" if direction == "in" else "out", "summary": summary.strip(),
+                  "lead_id": lead.id, "stage": moved["stage_label"], "changes": moved["changes"]}
+        return result, f"logged {result['channel']} with {lead.name} ({moved['stage_label']})"
     with change_log.batch_scope(db, "assistant"):
         try:
             result = crm.log_communication(db, client=client, lead=lead, channel=channel,
@@ -3535,4 +3634,44 @@ _register(
          "limit": _int("How many changes (changes)."),
          "title": _str("Note title (note)."),
      }}},
+)
+
+
+# ── The sales pipeline (CRM pipeline, pull request 1) ────────
+# Registered last, so every schema before it stays byte-stable.
+
+_register(
+    "update_lead",
+    lambda db, a: update_lead(db, lead=a.get("lead", ""), **{k: a.get(k) for k in (
+        ("stage", "reason", "retry_on", "referred_by", "town", "sector", "whatsapp") + _UPDATE_LEAD_FIELDS)
+        if a.get(k) not in (None, "")}),
+    "Move a lead to a pipeline stage, or fill in its card. ONLY on what Bandile states. Stages: "
+    "New, Qualified, Contacted, Followed up, In conversation, Demo, Offer sent, Later (give "
+    "retry_on), Lost (give reason). Deposit paid, Live and Retainer cannot be set: they follow "
+    "the payments. For 'I messaged them' or 'they replied' use log_communication instead.",
+    {
+        "lead": _str("Lead name, part of it, or the lead id."),
+        "stage": _str("The stage to move to."),
+        "reason": _str("Why it is Lost, or why it waits in Later."),
+        "retry_on": _str("For Later: when to try again, as he said it ('in January', '12 May')."),
+        "referred_by": _str("The client who referred this lead."),
+        "owner_name": _str("The owner's name (the lead's name is the business)."),
+        "handle": _str("Social handle."),
+        "platform": _str("Where the handle is: tiktok, instagram, facebook."),
+        "facebook_url": _str("Facebook link."),
+        "tiktok_url": _str("TikTok link."),
+        "instagram_url": _str("Instagram link."),
+        "followers": _int("Follower count."),
+        "origin": _str("How the lead was found.", ["cold", "warm", "referral"]),
+        "message_format": _str("How he opens with them.", ["demo_first", "demo_on_reply"]),
+        "evidence_problem": _str("The problem he saw."),
+        "evidence_link": _str("Link showing the problem."),
+        "demo_url": _str("Demo link."),
+        "offer_url": _str("Offer page link."),
+        "next_action": _str("What he will do next with this lead."),
+        "town": _str("Town."),
+        "sector": _str("Sector."),
+        "whatsapp": _str("WhatsApp number."),
+    },
+    ["lead"],
 )

@@ -668,6 +668,9 @@ def mark_paid(db: Session, payment: models.Payment, paid_at: date | None = None,
     # batch, linked by payment_id (or an entry already written for it is linked).
     import finance
     finance.on_payment_paid(db, payment)
+    # The lead behind this client moves to the stage its money now shows. Never fails the payment.
+    import pipeline
+    changes += pipeline.refresh_for_client(db, payment.client_id)
     return {**serialize_payment(db, payment), "changes": [c for c in changes if c]}
 
 
@@ -813,6 +816,8 @@ def mark_milestone(db: Session, client: models.Client, milestone: str, day: date
             db, r, before, f"Recurring {money_label(r.amount, r.currency)} {r.interval} from {client.name[:30]} started ({key}), first due {r.next_due.isoformat()}"))
         recurring.append(serialize_recurring(db, r))
     touch_projects(db, client.id)
+    import pipeline
+    changes += pipeline.refresh_for_client(db, client.id)      # Live once recurring revenue starts
     return {"client_id": client.id, "client_name": client.name, "milestone": key, "date": day,
             "payments_now_due": payments, "recurring_started": recurring,
             "changes": [c for c in changes if c]}

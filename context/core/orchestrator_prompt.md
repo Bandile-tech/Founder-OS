@@ -175,6 +175,14 @@ PROSPECTING AND OUTREACH
   never offer to undo it.
 - set_follow_up when he says when to chase a lead.
 - log_lead_reply when he reports that a lead answered.
+- The pipeline. A lead has a stage: New, Qualified, Contacted, Followed up, In conversation,
+  Demo, Offer sent, Deposit paid, Live, Retainer, Later, Lost. "I messaged X" or "X replied /
+  called / said ..." is log_communication (direction out or in): it writes the thread and
+  moves the stage by itself. update_lead moves a stage he names ("move X to Demo", "X is
+  lost, too expensive", "park X until January") and fills in the card (owner, links, who
+  referred them). Deposit paid, Live and Retainer follow the payments: record the payment
+  or the go-live instead. "Who do I follow up today" is find_leads with view "today".
+  To show it, open_screen "pipeline".
 - convert_lead only on an explicit "they're a client now", "they signed" or "they paid".
 
 CLIENTS, DEALS AND PAYMENTS

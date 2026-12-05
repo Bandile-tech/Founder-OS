@@ -171,6 +171,7 @@ def _run_every_tool(db) -> dict:
             ("request_send", {"message_id": 1}),
             ("set_follow_up", {"lead": "Mercy Banda", "date": "in 3 days"}),
             ("log_lead_reply", {"lead": "Mercy Banda", "summary": "Wants a demo on Friday"}),
+            ("update_lead", {"lead": "Mercy Banda", "stage": "Demo", "owner_name": "Mercy"}),
             ("convert_lead", {"lead": "Mercy Banda"}),
             ("update_project", {"create": True, "title": "Founder OS Phase 5", "priority": 1, "due_date": "in 3 weeks"}),
             ("log_project_update", {"project": "Founder OS Phase 5", "text": "Shipped the leads importer", "kind": "milestone"}),

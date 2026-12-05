@@ -1,0 +1,21 @@
+{
+  "code": "ckc", "status": "ready", "tier": "full",
+  "history": [{"at": "2030-01-12T08:05:00.000Z", "status": "queued"}],
+  "business": "Copper Kettle Cakes", "handle": "copperkettle", "contact": "@copperkettle",
+  "sector": "Bakery", "town": "Kitwe", "score": 7,
+  "scores": {"pain": 2, "reach": 1, "online": 2, "pay": 2},
+  "whatsapp": "260966000222",
+  "evidence": {"problem": "Orders are taken one by one in direct messages",
+               "link": "https://www.tiktok.com/@copperkettle/video/4", "stated_by": "Shop (bio and captions)"},
+  "build": {"page": "public/demo/ckc/index.html"},
+  "offer_page": "/demo/ckc/offer.html",
+  "outreach": {"channel": "WhatsApp 0966 000 222",
+               "message": "Hello, I made an order page for Copper Kettle Cakes. Want the link?",
+               "followups": ["Hello again, did you get a chance to look?"]},
+  "crm": {"stage": "replied", "channel": "WhatsApp", "sent_at": "2030-01-13T09:00:00.000Z",
+          "first_reply_at": "2030-01-14T07:30:00.000Z", "needs_reply": true,
+          "thread": [
+            {"at": "2030-01-13T09:00:00.000Z", "from": "me", "text": "Hello, I made an order page for Copper Kettle Cakes. Want the link?"},
+            {"at": "2030-01-14T07:30:00.000Z", "from": "them", "text": "Yes please, how much is it?"}
+          ]}
+}

@@ -33,7 +33,8 @@ SCREENS: dict[str, dict] = {
     "home":         {"title": "Command Centre", "kind": "page"},
     "business":     {"title": "Business", "kind": "page",
                      "tabs": ["pipeline", "clients", "portfolio", "brand"],
-                     "filters": {"segment": "text", "show_closed": "bool", "show_paused": "bool"}},
+                     "filters": {"segment": "text", "show_closed": "bool", "show_paused": "bool",
+                                 "stage": "text", "town": "text"}},
     "agents":       {"title": "Agents", "kind": "page"},
     "applications": {"title": "Applications", "kind": "page"},
     "budget":       {"title": "Budget", "kind": "page"},
@@ -61,6 +62,8 @@ ALIASES: dict[str, tuple[str, str | None]] = {
     "crm": ("business", "clients"), "clients": ("business", "clients"), "client": ("business", "clients"),
     "customers": ("business", "clients"),
     "pipeline": ("business", "pipeline"), "leads": ("business", "pipeline"), "outreach": ("business", "pipeline"),
+    "pipeline_today": ("business", "pipeline"), "follow_ups": ("business", "pipeline"),
+    "sales": ("business", "pipeline"),
     "portfolio": ("business", "portfolio"), "projects": ("business", "portfolio"),
     "brand": ("business", "brand"), "content": ("business", "brand"),
     "money": ("budget", None), "finance": ("budget", None), "finances": ("budget", None),
@@ -78,7 +81,7 @@ ALIASES: dict[str, tuple[str, str | None]] = {
 
 
 def _lead_label(row):
-    return [row.name, row.company]
+    return [row.name, row.company, row.owner_name, row.handle]
 
 
 def _client_label(row):

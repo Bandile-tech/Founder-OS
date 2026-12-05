@@ -271,6 +271,8 @@ class Client(Base):
     currency = Column(String, default=default_currency)   # USD | ZMW (DEFAULT_CURRENCY, else ZMW)
     tags = Column(String, nullable=True)              # comma-separated
     health = Column(String, default="green")          # green|amber|red, computed by crm.client_health
+    special_terms = Column(Text, nullable=True)       # anything agreed outside the standard offer (m032)
+    referral_asked_at = Column(DateTime, nullable=True)   # when Bandile asked this client for referrals
 
 
 class Revenue(Base):
@@ -833,6 +835,39 @@ class Lead(Base):
     notes               = Column(Text, nullable=True)
     last_contact_at     = Column(DateTime, nullable=True)
     next_follow_up_at   = Column(Date, nullable=True)       # mirrors the open follow-up todo
+    # ── the sales pipeline (m032). ``stage`` is what Bandile sees; ``status`` stays underneath
+    # and the two are kept together by ``pipeline`` (see pipeline.STATUS_STAGES).
+    stage               = Column(String, nullable=False, default="new")
+    stage_reason        = Column(Text, nullable=True)       # why it is Lost, or why it went to Later
+    next_action         = Column(Text, nullable=True)
+    needs_reply         = Column(Boolean, default=False)    # their message is the last one in the thread
+    first_contact_at    = Column(DateTime, nullable=True)
+    first_reply_at      = Column(DateTime, nullable=True)
+    last_follow_up_at   = Column(DateTime, nullable=True)
+    shop_code           = Column(String, nullable=True)     # the import key, lower-cased
+    owner_name          = Column(String, nullable=True)     # the person; ``name`` is the business
+    handle              = Column(String, nullable=True)     # lower-cased, no '@'
+    platform            = Column(String, nullable=True)     # tiktok | instagram | facebook | maps | other
+    facebook_url        = Column(String, nullable=True)
+    tiktok_url          = Column(String, nullable=True)
+    instagram_url       = Column(String, nullable=True)
+    followers           = Column(Integer, nullable=True)
+    found_at            = Column(Date, nullable=True)
+    origin              = Column(String, nullable=True)     # cold | warm | referral
+    referred_by_client_id = Column(Integer, nullable=True)  # clients.id
+    message_format      = Column(String, nullable=True)     # demo_first | demo_on_reply
+    evidence_problem    = Column(Text, nullable=True)
+    evidence_link       = Column(String, nullable=True)
+    evidence_stated_by  = Column(String, nullable=True)
+    fit_score           = Column(Integer, nullable=True)    # the four parts added up
+    score_pain          = Column(Integer, nullable=True)
+    score_reach         = Column(Integer, nullable=True)
+    score_online        = Column(Integer, nullable=True)
+    score_pay           = Column(Integer, nullable=True)
+    demo_url            = Column(String, nullable=True)
+    offer_url           = Column(String, nullable=True)
+    extra_json          = Column(Text, nullable=True)       # import columns with no field of their own
+    import_snapshot_json = Column(Text, nullable=True)      # what the last import wrote, per field
     created_at          = Column(DateTime, default=datetime.utcnow)
     updated_at          = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -849,7 +884,21 @@ class LeadImport(Base):
     total_rows   = Column(Integer, default=0)
     mapping_json = Column(Text, nullable=True)
     segment      = Column(String, nullable=True)
+    kind         = Column(String, nullable=True)         # csv | bundle (m033)
+    demo_base_url = Column(String, nullable=True)        # the demo site address, remembered
+    batch_id     = Column(String, nullable=True)         # the change-log batch, for one Undo
     created_at   = Column(DateTime, default=datetime.utcnow)
+
+
+class TodaySnooze(Base):
+    """A Today item hidden until a date. kind: lead | payment | referral."""
+    __tablename__ = "today_snoozes"
+
+    id         = Column(Integer, primary_key=True, index=True)
+    kind       = Column(String, nullable=False)
+    record_id  = Column(Integer, nullable=False)
+    until      = Column(Date, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
 
 
 class OutreachMessage(Base):
@@ -1003,6 +1052,7 @@ class Communication(Base):
     occurred_at         = Column(DateTime, nullable=False, default=datetime.utcnow)
     outreach_message_id = Column(Integer, nullable=True)
     source              = Column(String, default="conversation")
+    import_key          = Column(String, nullable=True)      # set by an import, so a re-import adds nothing twice
     created_at          = Column(DateTime, default=datetime.utcnow)
 
 
