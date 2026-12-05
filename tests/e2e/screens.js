@@ -11,6 +11,9 @@
  *   - checks no interactive element is covered by the talk bar: each one is scrolled to the
  *     middle of the scroller and must sit fully above the bar and be the element hit-tested
  *     at its centre
+ *   - opens the pipeline's sheets (lead panel, stage picker, import dialog) and checks each
+ *     fits the screen, does not scroll sideways and keeps its actions in reach; Today's
+ *     buttons must be at least 44px tall
  * and writes every screenshot into one contact sheet: tests/e2e/out/contact-sheet.jpg.
  *
  * Run from the repo root:   node tests/e2e/screens.js
@@ -38,7 +41,7 @@ const VIEWPORTS = [
 const PAGES = ["home", "timetable", "health", "syllabus", "history", "agents", "agents:detail", "business", "business:clients", "business:client",
   "business:portfolio", "business:brand", "warroom", "annual", "applications", "guide", "settings"];
 // Extra states worth seeing on the sheet (not part of the per-page consistency checks).
-const EXTRAS = ["stage", "menu"];
+const EXTRAS = ["stage", "menu", "lead-panel", "lead-stage", "lead-import"];
 
 let failures = 0;
 const problems = [];
@@ -99,6 +102,18 @@ async function seed() {
   await seedBusiness();
 }
 
+// The synthetic pipeline files, as the import dialog sends them: a CSV and three lead.json files.
+function pipelineFiles() {
+  const fx = path.join(ROOT, "backend", "tests", "fixtures");
+  const fd = new FormData();
+  fd.append("files", new Blob([fs.readFileSync(path.join(fx, "pipeline_leads.csv"))], { type: "text/csv" }), "pipeline_leads.csv");
+  for (const f of fs.readdirSync(path.join(fx, "pipeline_bundle"))) {
+    fd.append("files", new Blob([fs.readFileSync(path.join(fx, "pipeline_bundle", f))], { type: "application/json" }), `leads/${f.replace(".json", "")}/lead.json`);
+  }
+  fd.append("demo_base_url", "https://demo.example");
+  return fd;
+}
+
 // Leads, a draft, a client with a contact, a deal, payments and a conversation (all synthetic).
 async function seedBusiness() {
   const day = localDay;
@@ -113,6 +128,7 @@ async function seedBusiness() {
   await api("PATCH", `/leads/${ids[1]}`, { status: "contacted" });
   await api("PATCH", `/leads/${ids[2]}`, { status: "qualified" });
   await api("POST", `/leads/${ids[3]}/replied`, { summary: "Wants a demo on Friday" });
+  await api("POST", "/leads/import/run", pipelineFiles());       // Today: leads ready to contact, with drafts
   const c = (await api("POST", "/clients", { name: "Wamu's Bakes & Cakes", company: "Wamu's Bakes", status: "active", service: "Website" })).json;
   await api("POST", `/clients/${c.id}/contacts`, { name: "Wamu Tembo", role: "Owner", phone: "+260 966 100 200", is_primary: true });
   await api("POST", "/deals", { client_id: c.id, title: "Online ordering", amount: 8000, currency: "ZMW", stage: "proposal", expected_close: day(20) });
@@ -256,6 +272,34 @@ function measure() {
   return res;
 }
 
+// Runs in the page: an open sheet must fit the screen, not scroll sideways, and keep every
+// action button on screen, tall enough for a thumb and not covered by anything.
+function measureSheet(id) {
+  const modal = document.getElementById(id);
+  const panel = modal.querySelector(".modal-panel");
+  const p = panel.getBoundingClientRect();
+  const res = {
+    open: modal.classList.contains("show"),
+    overflow: panel.scrollWidth - panel.clientWidth,
+    docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    fits: p.left >= -0.5 && p.top >= -0.5 && p.right <= innerWidth + 0.5 && p.bottom <= innerHeight + 0.5,
+    buttons: 0,
+    bad: [],
+  };
+  for (const el of panel.querySelectorAll(".sheet-acts .btn, .acts .btn")) {
+    const b = el.getBoundingClientRect();
+    if (!b.width || !b.height) continue;
+    res.buttons++;
+    const label = (el.textContent || "").trim().slice(0, 24);
+    if (b.height < 43.5) res.bad.push(`"${label}" is ${Math.round(b.height)}px tall`);
+    if (b.left < p.left - 0.5 || b.right > p.right + 0.5) res.bad.push(`"${label}" is wider than the sheet`);
+    if (!el.closest(".sheet-acts")) continue;                      // only the sticky bar must be on screen now
+    const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    if (b.bottom > innerHeight + 0.5 || !(hit === el || el.contains(hit))) res.bad.push(`"${label}" cannot be tapped`);
+  }
+  return res;
+}
+
 async function show(page, name) {
   const [base, state] = name.split(":");
   await page.evaluate(async ([base, state]) => {
@@ -331,6 +375,32 @@ async function main() {
         const vals = new Set(PAGES.map((n) => String(table[vp.name][n][key])));
         check(vals.size === 1, `${vp.name}: ${key} differs between pages: ${[...vals].join(", ")}`);
       }
+      // The pipeline: Today's buttons, then each sheet.
+      await show(page, "business");
+      const today = await page.evaluate(() => ({
+        heights: [...document.querySelectorAll("#pl-today .acts .btn")].map((b) => Math.round(b.getBoundingClientRect().height)),
+        sections: [...document.querySelectorAll("#pl-today .section-label")].map((e) => e.textContent.trim()),
+      }));
+      check(today.heights.length > 0 && today.heights.every((h) => h >= 44), `${vp.name}: Today's ${today.heights.length} buttons are at least 44px tall`);
+      check(today.sections.some((s) => /^Ready to contact/i.test(s)), `${vp.name}: Today shows Ready to contact (${today.sections.join(", ")})`);
+      const sheets = [
+        ["lead-panel", "lead-sheet", () => openLead(Object.values(BIZ.today).find((t) => t.kind === "lead").id)],
+        ["lead-stage", "lead-sheet", () => openStagePicker(LEADSHEET.id)],
+        ["lead-import", "lead-import-modal", () => { closeLead(); return openLeadImport(); }],
+      ];
+      for (const [label, id, open] of sheets) {
+        await page.evaluate(open);
+        await page.waitForTimeout(800);
+        const file = path.join(OUT, vp.name, `${label}.png`);
+        await page.screenshot({ path: file });
+        shots.push({ vp: vp.name, page: label, file });
+        const m = await page.evaluate(measureSheet, id);
+        check(m.open && m.fits, `${vp.name} ${label}: the sheet is open and fits the screen`);
+        check(m.overflow <= 0 && m.docOverflow <= 0, `${vp.name} ${label}: horizontal overflow (sheet ${m.overflow}px, document ${m.docOverflow}px)`);
+        check(m.buttons > 0 && m.bad.length === 0, `${vp.name} ${label}: ${m.bad.join("; ") || "no action buttons"}`);
+        if (vp.mobile) console.log(`  ${label}: ${m.buttons} buttons checked`);
+      }
+      await page.evaluate(() => { closeLead(); closeLeadImport(); });
       const t0 = table[vp.name].home;
       console.log(`  body ${t0.bodyFont} · header ${t0.headerH}px · rail ${t0.railW}px`);
       // extra states: a stage view, and the open menu
