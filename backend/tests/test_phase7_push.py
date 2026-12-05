@@ -518,12 +518,16 @@ def test_a_stopped_schedule_is_pushed_once_a_day_while_the_app_is_open(monkeypat
     db.close()
 
 
-def test_the_three_wakes_cover_the_morning_briefing_and_the_evening_check():
+def test_the_tick_hours_cover_the_morning_briefing_and_the_evening_check():
+    """The schedule ticks every five minutes between two UTC hours (ADR-0005). The times the
+    briefing and the evening check are sent at must fall inside them, in Lusaka (UTC+2)."""
     text = (Path(__file__).parent.parent.parent / ".github" / "workflows" / "jobs-tick.yml").read_text(encoding="utf-8")
     crons = [line.split('"')[1] for line in text.splitlines() if line.strip().startswith("- cron:")]
-    local = sorted(f"{(int(c.split()[1]) + 2) % 24:02d}:{int(c.split()[0]):02d}" for c in crons)   # Lusaka is UTC+2
-    assert local == ["05:45", "12:30", "19:45"]
-    assert notify.DEFAULTS["morning_time"] == local[0] and notify.DEFAULTS["evening_time"] == local[2]
+    assert len(crons) == 1 and crons[0].split()[0] == "*/5"
+    first, last = (int(h) + 2 for h in crons[0].split()[1].split("-"))
+    assert (first, last) == (5, 22)
+    for key in ("morning_time", "evening_time"):
+        assert first <= int(notify.DEFAULTS[key].split(":")[0]) <= last
 
 
 # ════════════════════════════════════════════════════════════════

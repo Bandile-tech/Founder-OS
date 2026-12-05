@@ -1660,3 +1660,64 @@ vault search still counts.
 Not verified: the three fixes are tested with the model and the embeddings mocked
 (`tests/test_phase7_vault_answers.py`); none has been tried on the deployed app with the real
 vault. The suite was not run on PostgreSQL here (the workflow runs it).
+
+## Jarvis build: Stages 1 and 2 (branch `jarvis-hands`, 4 Dec 2026)
+
+Built from `docs/specs/jarvis-build-brief.md` and the Stage 0 report beside it.
+
+Stage 1, hands on the screen:
+- `backend/screens.py` is the one list of what the assistant may open: 13 pages, 5 report
+  views, the Business tabs, the filters each takes and 12 record types. `GET /screens` gives
+  the browser the same list.
+- `open_screen` (tool 68) opens a page, a tab, a filter or one record by name or id. A name
+  that fits two records opens nothing and returns the candidates.
+- The stream sends a `change` event after each tool result that wrote something.
+- `ui_state` rides with each typed turn and each voice tool call and is checked before the
+  model hears of it.
+- Frontend: a directive queue with a dwell, `data-rec` on rows, `.is-focus`, `.is-new`,
+  `.is-leaving`, Undo that removes a created row in place.
+- One line added to the orchestrator prompt.
+
+Stage 2, voice:
+- Voice is given 27 tools and `delegate` instead of all 68.
+- `delegate` runs one typed turn through `orchestrator.run_turn` with
+  `db.info["delegated"]` set; `confirm_action` refuses inside it.
+- Companion mode: the orb docks in a corner on every page but the home screen.
+- m031: `voice_sessions`, `voice_settings`, audio prices on `model_prices`. A daily limit
+  (30 minutes to start) set in Settings; the mint endpoint answers 429 past it.
+
+Decisions:
+- `open_screen` is a new tool and `show_view` is left as it was, so the cached tool block
+  changes by one appended schema, once. Report views opened through `open_screen` are handed
+  to `show_view`, so there is one way to ask and one renderer.
+- The voice set is the 25 the Stage 0 report recommended plus `propose_delete` and
+  `request_send`. Without those two the spoken-yes flow has nothing to confirm by voice
+  except through a handed-over turn, and its tests exercise them directly.
+- The bridge refuses a tool outside the set even if a session somehow asks for it; the
+  refusal tells the voice model to use `delegate`.
+- The `[On screen]` line is appended to the user turn, not put in a system message: the
+  cached prefix (system prompt and tools) is byte-identical from turn to turn. It is not
+  saved with the message.
+- Seconds are counted by the server from its own clock (start, last heartbeat, end). Tokens
+  are what the browser reports from the real-time API's usage events, so the cost is an
+  estimate; the cap is on seconds, which the browser cannot understate by more than the 90
+  seconds a silent session is allowed.
+- The limit is checked before a session is minted, and again on every heartbeat (20 s), so
+  a running session stops within about 20 seconds of reaching it.
+- The tick moves to every five minutes, 05:00 to 23:00 Lusaka (ADR-0005), on the GitHub
+  schedule. Supabase's docs do not say `pg_cron` and `pg_net` are on the Free plan, so by
+  Bandile's rule the GitHub schedule is used; the four Supabase steps are in
+  `docs/DEPLOY.md` should he want them. Nothing here touches Supabase.
+- Wake word: the space bar only (Stage 6). No sherpa-onnx spike.
+
+Cost of the prompt edit: the orchestrator prompt gained one line and the tool block one
+schema (about 300 tokens together). The cached prefix of about 16,500 tokens is written
+once more per provider on the first turn after deploy, about $0.002 on `claude-haiku-5-5`.
+
+Tests: `tests/test_jarvis_screens.py` (A1 to A4), `tests/test_jarvis_voice.py` (A5, A6, the
+voice set, delegate), section 10 of `tests/e2e/smoke.js` (the browser side).
+
+Not verified: live voice with real audio (the companion orb during a session, the screen
+line reaching the real-time model, three spoken steps playing in order). The live check is
+in the pull request. The five-minute schedule starts only once this is on `main`. The suite was not run on
+PostgreSQL here (the workflow runs it).

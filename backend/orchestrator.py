@@ -48,6 +48,17 @@ def _enrich_user_text(request, db) -> str:
         log_lines = "\n".join(f"- {l.entry}" for l in today_logs if l.entry)
         if log_lines:
             context_parts.append(f"[Today's activity log]\n{log_lines}")
+    # What is on his screen, as the server checked it (page, tab, open record). It rides at
+    # the very end of the request, so the cached prefix (prompt, tools, history) is untouched,
+    # and it is never stored: the saved message is his words only.
+    try:
+        import screens
+        seen = screens.describe_ui_state(screens.validate_ui_state(db, getattr(request, "ui_state", None)))
+    except Exception as exc:  # noqa: BLE001 — a bad screen hint must never block a reply
+        print(f"[orchestrator] ui_state ignored: {type(exc).__name__}")
+        seen = ""
+    if seen:
+        context_parts.append(seen)
     if context_parts:
         text += "\n\n" + "\n\n".join(context_parts)
     return text
@@ -79,7 +90,8 @@ def _turn_events(request, db, outcome: dict | None = None):
     messages, ctx = _build_messages(request, db)
 
     # Persist the raw user turn (not the context-enriched one).
-    conversation.save_message(db, "user", text, thread_id=thread_id, session_id=session_id)
+    conversation.save_message(db, "user", getattr(request, "saved_text", None) or text,
+                              thread_id=thread_id, session_id=session_id)
 
     open_calls: list[str] = []      # tool_call ids saved without a result yet
 
@@ -181,24 +193,31 @@ def _max_id(db, model) -> int:
     return row[0] if row else 0
 
 
-def run_turn(text: str, db, *, source: str = "dock", session_id: str | None = None, context=None) -> dict:
+def run_turn(text: str, db, *, source: str = "dock", session_id: str | None = None, context=None,
+             ui_state: dict | None = None, saved_text: str | None = None) -> dict:
     """Run one turn to completion, for a caller with no stream.
 
     Same history, memory recall, change batch and persistence as the dock. ``session_id``
     is saved on every row of the turn (Telegram passes ``telegram:<chat_id>``); ``source``
     stands in for it when none is given. ``context`` is accepted and ignored, as it is on
-    ``POST /orchestrator``. Returns ``{final, changes, pending, suggestions, tool_calls,
-    batch_id}``, where pending and suggestions are the ones this turn created."""
+    ``POST /orchestrator``. ``ui_state`` is what the caller says is on screen (validated
+    before the model hears of it); ``saved_text`` replaces the stored user message when the
+    words are not Bandile's own (a turn handed over by voice). Returns ``{final, changes,
+    pending, suggestions, tool_calls, batch_id, ui_directives}``, where pending and
+    suggestions are the ones this turn created."""
     import actions
-    request = SimpleNamespace(text=str(text or ""),
+    request = SimpleNamespace(text=str(text or ""), ui_state=ui_state, saved_text=saved_text,
                               session_id=session_id or (source if source and source != "dock" else None))
     pending_before = _max_id(db, models.PendingAction)
     suggestions_before = _max_id(db, models.Suggestion)
     outcome: dict = {}
     tool_calls: list[str] = []
+    directives: list[dict] = []
     for event in _turn_events(request, db, outcome):
         if event.get("type") == "tool_call":
             tool_calls.append(event.get("tool"))
+        elif event.get("type") == "ui" and event.get("directive"):
+            directives.append(event["directive"])
     pending = db.query(models.PendingAction).filter(
         models.PendingAction.id > pending_before, models.PendingAction.status == "pending"
     ).order_by(models.PendingAction.id).all()
@@ -209,7 +228,7 @@ def run_turn(text: str, db, *, source: str = "dock", session_id: str | None = No
         "final": outcome.get("final") or "", "changes": outcome.get("changes") or [],
         "pending": [actions._pending_dict(p) for p in pending],
         "suggestions": [actions._suggestion_dict(s) for s in suggestions],
-        "tool_calls": tool_calls, "batch_id": outcome.get("batch_id"),
+        "tool_calls": tool_calls, "batch_id": outcome.get("batch_id"), "ui_directives": directives,
     }
 
 

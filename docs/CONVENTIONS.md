@@ -415,8 +415,12 @@ def list_leads(status: str | None = None, db: Session = Depends(get_db)): ...
   change is needed, keep them stable between deploys, keep descriptions short.
 - The realtime voice path converts `TOOL_SCHEMAS` automatically
   (`voice_realtime.realtime_tools`) and runs tools through `/voice/realtime/tool` with
-  the same `run_tool`. Nothing extra to do for voice.
-- Tool count today: 67. The ceiling is 67: Phase 7 added four (`set_model_route`,
+  the same `run_tool`. Voice carries only the tools named in `voice_realtime.VOICE_TOOLS`;
+  anything else it reaches through `delegate` (one typed turn). Add a tool to that set only
+  when it is something he says aloud often and it needs no long answer.
+- Tool count today: 68. The ceiling is 68 (Jarvis Stage 1 added `open_screen`, which the
+  build brief requires; live voice is given 27 of them plus `delegate`, see
+  `voice_realtime.VOICE_TOOLS`). Before that the ceiling was 67: Phase 7 added four (`set_model_route`,
   `log_transactions`, `set_allocation_rules`, `get_finance`), each for a job no existing tool
   did, and folded the two finance reads into one; the Phase 7 live check added `vault_recent`
   at Bandile's request (no tool could say which vault files changed, and a search cannot

@@ -144,7 +144,7 @@ The orb is the assistant's presence (states idle / listening / thinking / speaki
 as CSS overlays on the orb image). `show_view` directives (`{"type":"ui"}` SSE events, or
 `ui_directive` from the voice tool bridge) open a full-screen stage with a whitelisted view
 (syllabus, brief, deadlines, note, changes, progress, history) laid out as KPI cards, list, next best
-actions; the panel always ends above the dock. Live voice with no view open is the centred
+actions; an `open_screen` directive (`{screen, tab, filter, record}`) opens a real page instead; the panel always ends above the dock. Live voice with no view open is the centred
 full-screen orb with the transcript beneath it; a view opened during voice sits beside it.
 The frontend sends the assistant only the typed text: no client-side state rides along (the
 server ignores a `context` field from older clients). All user text is escaped with `escHtml`
@@ -161,7 +161,7 @@ before markdown runs.
 | `model_routes.py` | `set_route` (the tool, Settings and undo all go through it), `GET /models/routes`, `PATCH /models/routes/{task}` |
 | `openai_client.py` | Prompts: parser schema, orchestrator loop (`get_orchestrator_response`). Provider-neutral despite the name |
 | `orchestrator.py` | `POST /orchestrator` SSE bridge: history budget, memory, persistence of tool calls |
-| `orchestrator_tools.py` | The tool registry (67 tools, incl. `show_view` UI directives; newer ones are added with `_register`), `run_tool` (never raises) and `for_model` (plain-language tool output) |
+| `orchestrator_tools.py` | The tool registry (68 tools, incl. `show_view` and `open_screen` UI directives; newer ones are added with `_register`), `run_tool` (never raises) and `for_model` (plain-language tool output) |
 | `conversation.py` | One default thread, verbatim window + rolling summary, replay of tool results, `GET /conversation/history` |
 | `assistant_state.py` | Everything the assistant knows about Bandile's state, from the current sources only (see below) |
 | `memory_service.py` | Long-term memory (`remember` tool, recall) |
@@ -172,7 +172,8 @@ before markdown runs.
 | `syllabus.py` | `syllabus_points` four-state tracker, CSV import, exam dates, weakest topics |
 | `briefing.py` | `GET /briefing/today`: deterministic ranked items, progress, alerts, cached summary |
 | `auth.py` | Password login, HMAC session tokens, route protection, CORS origins |
-| `voice_realtime.py` | Client secret for WebRTC voice, server-side tool bridge, transcript save |
+| `voice_realtime.py` | Client secret for WebRTC voice, the voice tool set (`VOICE_TOOLS`, 27 tools plus `delegate`), server-side tool bridge, transcript save, voice metering and the daily limit (`/voice/settings`) |
+| `screens.py` | The screen registry: every page, tab, record type and filter the assistant may open (`GET /screens`), the `open_screen` tool, and `validate_ui_state` (what the browser says is on screen, checked against the registry and the database) |
 | `usage.py` | `GET /usage/summary` from `llm_usage` |
 | `vault_sync.py` | Obsidian vault clone/index (full, or only the files a push changed); semantic search when embedded; which files each sync found added, changed or removed (`vault_changes`, read by `vault_recent`) |
 | `vault_webhook.py` / `vault_export.py` | `POST /vault/webhook` (GitHub push, HMAC-checked); the daily export of the assistant's notes into the vault folder `Founder OS/` |
@@ -180,7 +181,7 @@ before markdown runs.
 | `push.py` | Web Push: device subscriptions, VAPID, `send` (called only by `notify.dispatch`) |
 | `user_clock.py` | The user's clock: `today()` and `now()` in `FOUNDER_OS_TZ`. No app code calls `date.today()` or `datetime.now()` |
 | `models.py` / `schemas.py` / `database.py` | ORM, Pydantic, engine (SQLite locally, Postgres on Supabase) |
-| `migrations/` | Hand-written, re-runnable, wired into startup (`m010`–`m013` are the rebuild, `m014`–`m022` Phases 5 and 6, `m023` the review round, `m025` milestone triggers on payments and recurring revenue, `m026` model routes and prices, `m027` the ledger, `m028` vault exports, `m029` Web Push, `m030` vault changes). A data backfill that must run once uses `_helpers.claim_once` (`migration_marks`) |
+| `migrations/` | Hand-written, re-runnable, wired into startup (`m010`–`m013` are the rebuild, `m014`–`m022` Phases 5 and 6, `m023` the review round, `m025` milestone triggers on payments and recurring revenue, `m026` model routes and prices, `m027` the ledger, `m028` vault exports, `m029` Web Push, `m030` vault changes, `m031` voice sessions, the daily voice limit and audio prices). A data backfill that must run once uses `_helpers.claim_once` (`migration_marks`) |
 | `market_intel/` | Research agent: roles, weighted scoring (`scoring.py`), standing objectives (`objectives.py`) |
 | `business_common.py` | Shared helpers: fuzzy matching, money, `parse_day`, `parse_when` |
 | `leads.py` / `outreach.py` / `outreach_channels.py` | Leads, qualification, drafted messages, the approval gate, the channels (WhatsApp link, email, manual) |
@@ -290,8 +291,29 @@ on new tables. No destructive migrations.
   spending comes out of the bucket he names or the default one. A client payment that becomes
   paid is one ledger entry, linked by `payment_id`. A split income is several rows sharing
   `entry_id`.
-- **Proactive delivery**: GitHub Actions wakes the backend at 05:45, 12:30 and 19:45 Lusaka
-  time. Web Push is the first channel; Telegram is paused (built, not extended). The briefing
+- **Screens the assistant opens**: `open_screen` names a screen, a tab, a filter and a record
+  from `screens.py`; the result carries a directive of names and ids only, never markup. The
+  browser plays directives in order with a short dwell, scrolls to the record's row
+  (`data-rec="type:id"`) and marks it `.is-focus`. Report views (brief, deadlines, note,
+  changes, progress) still open on the stage. An ambiguous name opens nothing and asks which.
+- **Live changes**: the orchestrator stream sends a `change` event after each tool result
+  that wrote something. The page shows Undo at once, re-reads quietly and animates the new
+  row; undoing a create removes the row in place.
+- **What is on screen**: the browser sends `ui_state` (`{page, tab, record:{type,id}}`) with
+  each typed turn and each voice tool call. `screens.validate_ui_state` keeps only what the
+  registry and the database confirm; the model gets one `[On screen] …` line at the end of
+  the user turn (never stored, so the cached prefix is untouched). It resolves "this one";
+  it never authorises anything.
+- **Voice**: live voice carries 27 tools plus `delegate`, which runs one ordinary typed turn
+  (`orchestrator.run_turn`) that cannot call `confirm_action`; what it proposes waits for a
+  later spoken yes. On the home screen the orb is full-screen; on any other page it docks in
+  a corner (`.companion`) and the page stays usable. Every session is a `voice_sessions`
+  row; past the daily limit (`voice_settings`, set in Settings) the mint endpoint answers
+  429 and the talk bar offers typing. A session nobody ended closes itself after 90 seconds
+  of silence from the browser.
+- **Proactive delivery**: GitHub Actions calls `POST /jobs/tick` about every five minutes
+  from 05:00 to 23:00 Lusaka time (ADR-0005); the briefing and the midday and evening
+  checks keep their own times. Web Push is the first channel; Telegram is paused (built, not extended). The briefing
   shows when the schedule last ran and raises an alert past 26 hours.
 - **Live vault**: a push to the vault repository re-reads only the changed files; once a day
   the assistant's notes are written to the vault folder `Founder OS/`, which is never indexed.

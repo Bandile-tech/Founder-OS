@@ -1,14 +1,13 @@
 name: Founder OS jobs tick
 
-# Wakes the backend three times a day and runs every agent that is due (ADR-0001):
-# 05:45, 12:30 and 19:45 in Lusaka (UTC+2, no daylight saving), which is 03:45, 10:30 and
-# 17:45 UTC. Each call wakes the Render instance if it is asleep, POST /jobs/tick runs what
-# is due, and the instance goes back to sleep about 15 minutes later. Three wakes a day
-# leave the free tier's monthly instance hours almost untouched; a call every 15 minutes
-# would keep the instance awake around the clock and use them up (see the ADR's amendment).
+# Calls the backend every five minutes from 05:00 to 23:00 in Lusaka (UTC+2, no daylight
+# saving), which is 03:00 to 20:55 UTC, and runs every agent that is due (ADR-0005, which
+# reverses ADR-0001's amendment). Render stays awake for those 18 hours, about 558 of the
+# free tier's 750 instance hours a month, and sleeps through the night.
 #
-# GitHub starts a scheduled run late when it is busy (often 5 to 20 minutes). The morning
-# briefing is due from 05:45, so a late run still sends it.
+# GitHub starts a scheduled run late when it is busy (often 5 to 20 minutes) and drops some,
+# so this is "about every five minutes". Supabase pg_cron would be more punctual; it is not
+# used because its docs do not say the two extensions are on the Free plan (ADR-0005).
 #
 # GitHub switches a schedule off after 60 days with no activity in a public repository.
 # The app notices: when the last scheduled run is more than 26 hours old, the briefing
@@ -19,9 +18,7 @@ name: Founder OS jobs tick
 # started by hand: Actions → Founder OS jobs tick → Run workflow.
 on:
   schedule:
-    - cron: "45 3 * * *"     # 05:45 Lusaka: the morning briefing
-    - cron: "30 10 * * *"    # 12:30 Lusaka: midday check
-    - cron: "45 17 * * *"    # 19:45 Lusaka: the evening check
+    - cron: "*/5 3-20 * * *"   # every five minutes, 05:00 to 22:55 Lusaka
   workflow_dispatch: {}
 
 permissions: {}

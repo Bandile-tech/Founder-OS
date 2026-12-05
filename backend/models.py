@@ -1434,6 +1434,43 @@ class ModelPrice(Base):
     confirmed             = Column(Boolean, default=False)  # checked against the provider's price page
     note                  = Column(String, nullable=True)
     updated_at            = Column(DateTime, default=datetime.utcnow)
+    # m031: what a real-time model charges for audio (USD per million tokens)
+    audio_input_per_mtok        = Column(Float, nullable=True)
+    audio_cached_input_per_mtok = Column(Float, nullable=True)
+    audio_output_per_mtok       = Column(Float, nullable=True)
+
+
+# ── JARVIS STAGE 2: VOICE METERING ───────────────────────────
+
+class VoiceSession(Base):
+    """One live voice session. ``seconds`` is its length once it has ended; while it is
+    open the length is ``last_seen_at - started_at``. Tokens are what the browser reported
+    from the real-time API's own usage events; the cost is estimated from them."""
+    __tablename__ = "voice_sessions"
+
+    id                 = Column(Integer, primary_key=True, index=True)
+    session_key        = Column(String, nullable=False, unique=True)
+    model              = Column(String, nullable=True)
+    started_at         = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+    last_seen_at       = Column(DateTime, nullable=False, default=datetime.utcnow)
+    ended_at           = Column(DateTime, nullable=True)
+    end_reason         = Column(String, nullable=True)     # user | silence | limit | idle | error
+    seconds            = Column(Integer, default=0)
+    audio_in_tokens    = Column(Integer, default=0)
+    audio_out_tokens   = Column(Integer, default=0)
+    text_in_tokens     = Column(Integer, default=0)
+    text_out_tokens    = Column(Integer, default=0)
+    cached_tokens      = Column(Integer, default=0)
+    estimated_cost_usd = Column(Float, default=0.0)
+
+
+class VoiceSettings(Base):
+    """Exactly one row (id=1): how many minutes of live voice a day are allowed."""
+    __tablename__ = "voice_settings"
+
+    id                  = Column(Integer, primary_key=True)
+    daily_limit_minutes = Column(Integer, nullable=False, default=30)
+    updated_at          = Column(DateTime, default=datetime.utcnow)
 
 
 # ── PHASE 7, STAGE 2: PERSONAL FINANCE LEDGER ────────────────

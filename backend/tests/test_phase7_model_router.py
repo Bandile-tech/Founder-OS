@@ -234,7 +234,7 @@ def test_openai_route_completes_a_streamed_tool_calling_turn(openai_wire):
     events = _send()
     types = [e["type"] for e in events]
     assert types.count("tool_call") == 1 and types.count("tool_result") == 1 and types[-1] == "final"
-    assert set(types) <= {"reasoning", "tool_call", "tool_result", "ui", "error", "final"}   # the SSE shape is unchanged
+    assert set(types) <= {"reasoning", "tool_call", "tool_result", "ui", "change", "error", "final"}   # the SSE shape is unchanged
     call = next(e for e in events if e["type"] == "tool_call")
     assert call == {"type": "tool_call", "tool": "add_todos", "args": TOOL_ARGS}
     assert "".join(e["content"] for e in events if e["type"] == "reasoning") == "Added it."
@@ -264,7 +264,7 @@ def test_claude_route_completes_a_streamed_tool_calling_turn(claude_wire):
     events = _send()
     types = [e["type"] for e in events]
     assert types.count("tool_call") == 1 and types.count("tool_result") == 1 and types[-1] == "final"
-    assert set(types) <= {"reasoning", "tool_call", "tool_result", "ui", "error", "final"}
+    assert set(types) <= {"reasoning", "tool_call", "tool_result", "ui", "change", "error", "final"}
     assert next(e for e in events if e["type"] == "tool_call") == {
         "type": "tool_call", "tool": "add_todos", "args": TOOL_ARGS}
     assert events[-1]["content"] == "Added it." and events[-1]["changes"]

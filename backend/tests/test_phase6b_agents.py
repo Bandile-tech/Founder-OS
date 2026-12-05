@@ -751,13 +751,14 @@ def test_agent_tools_report_run_and_reschedule():
     db.close()
 
 
-def test_workflow_wakes_the_backend_three_times_a_day_and_no_more():
-    """Phase 7 switched the schedule on: 05:45, 12:30 and 19:45 in Lusaka (UTC+2). Never the
-    every-15-minutes schedule, which would keep a free Render instance awake all month."""
+def test_workflow_ticks_every_five_minutes_from_five_to_eleven_lusaka_and_never_overnight():
+    """ADR-0005 (which reverses ADR-0001's amendment): one schedule, every five minutes from
+    05:00 to 22:55 in Lusaka (03:00 to 20:55 UTC). Never around the clock, which would use up
+    a free Render instance's month."""
     text = (Path(__file__).parent.parent.parent / ".github" / "workflows" / "jobs-tick.yml").read_text(encoding="utf-8")
     active = [line.strip() for line in text.splitlines() if not line.lstrip().startswith("#")]
     crons = [line.split('"')[1] for line in active if line.startswith("- cron:")]
-    assert crons == ["45 3 * * *", "30 10 * * *", "45 17 * * *"]
+    assert crons == ["*/5 3-20 * * *"]
     assert "schedule:" in active and "workflow_dispatch: {}" in active and "*/15" not in "\n".join(active)
     assert "for i in 1 2 3 4" in text and "sleep 25" in text and "-m 150" in text      # retries for a cold start
     assert "-o /dev/null" in text                 # the answer names projects and objectives: keep it out of the log
