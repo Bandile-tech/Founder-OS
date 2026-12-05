@@ -418,9 +418,12 @@ def list_leads(status: str | None = None, db: Session = Depends(get_db)): ...
   the same `run_tool`. Voice carries only the tools named in `voice_realtime.VOICE_TOOLS`;
   anything else it reaches through `delegate` (one typed turn). Add a tool to that set only
   when it is something he says aloud often and it needs no long answer.
-- Tool count today: 68. The ceiling is 68 (Jarvis Stage 1 added `open_screen`, which the
-  build brief requires; live voice is given 27 of them plus `delegate`, see
-  `voice_realtime.VOICE_TOOLS`). Before that the ceiling was 67: Phase 7 added four (`set_model_route`,
+- Tool count today: 69. The ceiling is 70, set by Bandile for the sales pipeline: `update_lead`
+  (added, and in the voice set: stage, reason, retry date and the card fields of one lead)
+  and `quote_lead` (the second pipeline pull request, reached by voice through `delegate`).
+  Live voice is given 28 of them plus `delegate`, see `voice_realtime.VOICE_TOOLS`. Before
+  that the ceiling was 68 (Jarvis Stage 1 added `open_screen`, which the build brief
+  requires), and before that 67: Phase 7 added four (`set_model_route`,
   `log_transactions`, `set_allocation_rules`, `get_finance`), each for a job no existing tool
   did, and folded the two finance reads into one; the Phase 7 live check added `vault_recent`
   at Bandile's request (no tool could say which vault files changed, and a search cannot

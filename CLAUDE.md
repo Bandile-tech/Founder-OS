@@ -70,6 +70,7 @@ Environment (`backend/.env` locally, Render env vars in production):
 | `GITHUB_WEBHOOK_SECRET` | unset | Secret of the vault repository's push webhook. 32+ random characters; under 16 the webhook refuses every push |
 | `VAULT_REPO` / `VAULT_WRITE_TOKEN` | unset | The vault repository (`owner/name`) and a fine-grained token with Contents read and write on it only. Both needed for the daily export to `Founder OS/`; unset means the export is skipped |
 | `VAULT_BRANCH` | `main` | The vault branch that is pulled, watched and written |
+| `LEAD_QUIET_DAYS` / `LEAD_RETRY_DAYS` | `5` / `30` | A followed-up lead with no reply moves to Later after the first; Later sets a date to try again the second number of days out |
 | `VAULT_MIN_SCORE` | `0.35` | The weakest meaning match a vault search still counts. Below it the assistant is told nothing relevant was found |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | unset | Web Push keys (`python tools/vapid_keys.py`). Unset: no device can subscribe and nothing is pushed |
 | `VAPID_SUBJECT` | `FOUNDER_OS_API_URL`, else a noreply address | The contact a push service may use (`mailto:` or `https:`) |
@@ -161,7 +162,7 @@ before markdown runs.
 | `model_routes.py` | `set_route` (the tool, Settings and undo all go through it), `GET /models/routes`, `PATCH /models/routes/{task}` |
 | `openai_client.py` | Prompts: parser schema, orchestrator loop (`get_orchestrator_response`). Provider-neutral despite the name |
 | `orchestrator.py` | `POST /orchestrator` SSE bridge: history budget, memory, persistence of tool calls |
-| `orchestrator_tools.py` | The tool registry (68 tools, incl. `show_view` and `open_screen` UI directives; newer ones are added with `_register`), `run_tool` (never raises) and `for_model` (plain-language tool output) |
+| `orchestrator_tools.py` | The tool registry (69 tools, incl. `show_view` and `open_screen` UI directives; newer ones are added with `_register`), `run_tool` (never raises) and `for_model` (plain-language tool output) |
 | `conversation.py` | One default thread, verbatim window + rolling summary, replay of tool results, `GET /conversation/history` |
 | `assistant_state.py` | Everything the assistant knows about Bandile's state, from the current sources only (see below) |
 | `memory_service.py` | Long-term memory (`remember` tool, recall) |
@@ -172,7 +173,7 @@ before markdown runs.
 | `syllabus.py` | `syllabus_points` four-state tracker, CSV import, exam dates, weakest topics |
 | `briefing.py` | `GET /briefing/today`: deterministic ranked items, progress, alerts, cached summary |
 | `auth.py` | Password login, HMAC session tokens, route protection, CORS origins |
-| `voice_realtime.py` | Client secret for WebRTC voice, the voice tool set (`VOICE_TOOLS`, 27 tools plus `delegate`), server-side tool bridge, transcript save, voice metering and the daily limit (`/voice/settings`) |
+| `voice_realtime.py` | Client secret for WebRTC voice, the voice tool set (`VOICE_TOOLS`, 28 tools plus `delegate`), server-side tool bridge, transcript save, voice metering and the daily limit (`/voice/settings`) |
 | `screens.py` | The screen registry: every page, tab, record type and filter the assistant may open (`GET /screens`), the `open_screen` tool, and `validate_ui_state` (what the browser says is on screen, checked against the registry and the database) |
 | `usage.py` | `GET /usage/summary` from `llm_usage` |
 | `vault_sync.py` | Obsidian vault clone/index (full, or only the files a push changed); semantic search when embedded; which files each sync found added, changed or removed (`vault_changes`, read by `vault_recent`) |
@@ -181,9 +182,11 @@ before markdown runs.
 | `push.py` | Web Push: device subscriptions, VAPID, `send` (called only by `notify.dispatch`) |
 | `user_clock.py` | The user's clock: `today()` and `now()` in `FOUNDER_OS_TZ`. No app code calls `date.today()` or `datetime.now()` |
 | `models.py` / `schemas.py` / `database.py` | ORM, Pydantic, engine (SQLite locally, Postgres on Supabase) |
-| `migrations/` | Hand-written, re-runnable, wired into startup (`m010`–`m013` are the rebuild, `m014`–`m022` Phases 5 and 6, `m023` the review round, `m025` milestone triggers on payments and recurring revenue, `m026` model routes and prices, `m027` the ledger, `m028` vault exports, `m029` Web Push, `m030` vault changes, `m031` voice sessions, the daily voice limit and audio prices). A data backfill that must run once uses `_helpers.claim_once` (`migration_marks`) |
+| `migrations/` | Hand-written, re-runnable, wired into startup (`m010`–`m013` are the rebuild, `m014`–`m022` Phases 5 and 6, `m023` the review round, `m025` milestone triggers on payments and recurring revenue, `m026` model routes and prices, `m027` the ledger, `m028` vault exports, `m029` Web Push, `m030` vault changes, `m031` voice sessions, the daily voice limit and audio prices, `m032` the lead pipeline's stage and card columns, `m033` Today snoozes and the import's thread keys). A data backfill that must run once uses `_helpers.claim_once` (`migration_marks`) |
 | `market_intel/` | Research agent: roles, weighted scoring (`scoring.py`), standing objectives (`objectives.py`) |
 | `business_common.py` | Shared helpers: fuzzy matching, money, `parse_day`, `parse_when` |
+| `pipeline.py` | The sales pipeline on top of leads: the twelve stages (`set_stage`), the Sent tap (`record_contact`), replies, the quiet-lead rule, the Today list (`GET /leads/today`), snoozes, referral asks |
+| `lead_import.py` | The lead import: CSV files and `lead.json` files in one run, a preview that writes nothing, hand-edit protection, one batch with one Undo (`/leads/import/*`) |
 | `leads.py` / `outreach.py` / `outreach_channels.py` | Leads, qualification, drafted messages, the approval gate, the channels (WhatsApp link, email, manual) |
 | `crm.py` | Clients, contacts, deals, payments, recurring revenue, communications, client health |
 | `portfolio.py` | Projects: recommendations, blockers, updates, the weekly review |
@@ -304,7 +307,7 @@ on new tables. No destructive migrations.
   registry and the database confirm; the model gets one `[On screen] …` line at the end of
   the user turn (never stored, so the cached prefix is untouched). It resolves "this one";
   it never authorises anything.
-- **Voice**: live voice carries 27 tools plus `delegate`, which runs one ordinary typed turn
+- **Voice**: live voice carries 28 tools plus `delegate`, which runs one ordinary typed turn
   (`orchestrator.run_turn`) that cannot call `confirm_action`; what it proposes waits for a
   later spoken yes. On the home screen the orb is full-screen; on any other page it docks in
   a corner (`.companion`) and the page stays usable. Every session is a `voice_sessions`
@@ -315,6 +318,28 @@ on new tables. No destructive migrations.
   from 05:00 to 23:00 Lusaka time (ADR-0005); the briefing and the midday and evening
   checks keep their own times. Web Push is the first channel; Telegram is paused (built, not extended). The briefing
   shows when the schedule last ran and raises an alert past 26 hours.
+- **Pipeline stages**: a lead's `stage` is New, Qualified, Contacted, Followed up, In
+  conversation, Demo, Offer sent, Deposit paid, Live, Retainer, Later or Lost. The old
+  `status` stays underneath and the two move together (`pipeline.set_stage`, and a listener
+  on `Lead.status`). Deposit paid, Live and Retainer are never set by hand: they follow the
+  client's payments and recurring revenue (`pipeline.refresh_for_client`, which never fails
+  a payment). Later carries a date to try again; Lost carries a reason.
+- **Today**: the first card on Business › Pipeline, from `GET /leads/today`: replies
+  waiting, follow-ups due, demos to build, payments to chase, referrals to ask for, ready
+  to contact. Each item has one-tap actions (Sent, Replied, Stage, Snooze two days), all
+  undoable. Sent records that Bandile sent the message himself and sets the follow-up two
+  days out; nothing is sent by Founder OS. The WhatsApp button only opens the chat with
+  the prepared text typed in. The briefing carries one "Pipeline today" line, not one
+  item per lead.
+- **Follow-ups at volume** live on the lead (`next_follow_up_at`), not as tasks. A reply
+  moves the lead to In conversation and cancels them; a followed-up lead that stays quiet
+  for `LEAD_QUIET_DAYS` moves to Later with the reason "No reply" (the follow-up sentinel,
+  shown in its run log with Undo). A follow-up Bandile asks for himself is still a task.
+- **Lead import**: an imported first message becomes a draft only for a lead nobody has
+  contacted; for a contacted lead it is thread history. An imported message from them
+  triggers nothing. A field Bandile changed by hand is never overwritten by a later import
+  (`import_snapshot_json` holds what the import last wrote). The demo site address is given
+  in the dialog and remembered in `lead_imports`, never in code.
 - **Live vault**: a push to the vault repository re-reads only the changed files; once a day
   the assistant's notes are written to the vault folder `Founder OS/`, which is never indexed.
   A vault search (`query_cold_archive`) drops meaning matches under `VAULT_MIN_SCORE`, says
