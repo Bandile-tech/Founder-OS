@@ -451,8 +451,8 @@ def _store(db: Session, parsed: dict, who: dict, counts: dict) -> None:
     if lead is not None and lead.status == "contacted":
         import agents
         import leads
+        before = change_log.snapshot(lead)              # before the follow-ups close: they clear the date
         leads.close_follow_ups(db, lead)
-        before = change_log.snapshot(lead)
         lead.status, lead.last_contact_at, lead.updated_at = "replied", when, now
         change_log.record_update(db, lead, before, f"{lead.name[:50]} replied by email")
         agents.emit(db, "lead.replied", {"lead_id": lead.id, "email_message_id": row.id}, source="email_sync")

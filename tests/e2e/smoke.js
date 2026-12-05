@@ -51,6 +51,18 @@ async function waitForServer(ms = 60000) {
   throw new Error("backend did not start");
 }
 
+// The synthetic pipeline files, as the import dialog sends them: a CSV and three lead.json files.
+function pipelineFiles() {
+  const fx = path.join(ROOT, "backend", "tests", "fixtures");
+  const fd = new FormData();
+  fd.append("files", new Blob([fs.readFileSync(path.join(fx, "pipeline_leads.csv"))], { type: "text/csv" }), "pipeline_leads.csv");
+  for (const f of fs.readdirSync(path.join(fx, "pipeline_bundle"))) {
+    fd.append("files", new Blob([fs.readFileSync(path.join(fx, "pipeline_bundle", f))], { type: "application/json" }), `leads/${f.replace(".json", "")}/lead.json`);
+  }
+  fd.append("demo_base_url", "https://demo.example");
+  return fd;
+}
+
 async function api(token, method, p, body, isForm) {
   const headers = { Authorization: `Bearer ${token}` };
   if (!isForm && body) headers["Content-Type"] = "application/json";
@@ -363,6 +375,41 @@ async function api(token, method, p, body, isForm) {
     await page.evaluate(() => openSettings());
     await page.waitForSelector("#set-voice .seg button.is-on", { timeout: 15000 });
     check((await page.locator("#set-voice .seg button.is-on").textContent()).trim() === "30", "Settings shows the daily voice limit");
+
+    // ── Pipeline: import with a preview, then work one lead from Today ──
+    console.log("pipeline: import preview, Sent from Today with Undo, the lead panel, a stage move");
+    const leadCount = async () => (await api(token, "GET", "/leads?limit=300")).json.length;
+    const leadsBefore = await leadCount();
+    const preview = await api(token, "POST", "/leads/import/preview", pipelineFiles(), true);
+    check(preview.status === 200 && preview.json.preview === true && preview.json.created > 0, `the preview lists ${preview.json && preview.json.created} new leads`);
+    check((await leadCount()) === leadsBefore, "the preview wrote nothing");
+    const imported = await api(token, "POST", "/leads/import/run", pipelineFiles(), true);
+    check(imported.status === 200 && imported.json.created === preview.json.created && imported.json.batch_id, "the import did what the preview said, as one batch");
+    const again = await api(token, "POST", "/leads/import/preview", pipelineFiles(), true);
+    check(again.json.created === 0 && again.json.updated === 0, "importing the same files again would change nothing");
+    await page.evaluate(() => openBusinessTile("pipeline"));
+    await page.waitForSelector("#pl-today .today-item button:has-text('Sent')", { timeout: 15000 });
+    const leadId = await page.evaluate(() => Object.values(BIZ.today).find((t) => t.kind === "lead" && t.section === "ready").id);
+    const item = page.locator(`#pl-today .today-item[data-today="lead:${leadId}"]`);
+    const stageOf = async () => (await api(token, "GET", `/leads/${leadId}`)).json;
+    const was = (await stageOf()).stage;
+    await item.locator("button:has-text('Sent')").click();
+    await page.waitForTimeout(1200);
+    let lead = await stageOf();
+    check(lead.stage === "contacted" && lead.next_follow_up_at, `Sent moved the lead from ${was} to Contacted and set its follow-up`);
+    await page.locator("#ucmd-changes .chg-undo").first().click();
+    await page.waitForTimeout(1200);
+    lead = await stageOf();
+    check(lead.stage === was && !lead.next_follow_up_at, "Undo put the lead back where it was");
+    await page.evaluate((id) => openLead(id), leadId);
+    await page.waitForSelector("#lead-sheet.show #lead-sheet-title", { timeout: 15000 });
+    check((await page.locator("#lead-sheet .sheet-acts .btn").count()) >= 3, "the lead panel shows its actions");
+    await page.locator("#lead-sheet .sheet-acts button:has-text('Stage')").click();
+    await page.locator("#lead-sheet button[data-stage='demo']").click();
+    await page.waitForTimeout(1200);
+    check((await stageOf()).stage === "demo", "two taps moved the lead to Demo");
+    await page.keyboard.press("Escape");
+    check(!(await page.evaluate(() => document.getElementById("lead-sheet").classList.contains("show"))), "Escape closes the lead panel");
 
     check(pageErrors.length === 0, `no page errors (${pageErrors.join("; ") || "none"})`);
   } catch (e) {

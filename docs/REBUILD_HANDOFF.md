@@ -253,7 +253,7 @@ other`; `status` is `draft → approved → sent | failed`, or `cancelled`; inbo
 `POST /outreach/{id}/send` is the Approve & send tap: the tap is the approval, so it sends
 in one step. For WhatsApp the response carries `open_url` (a `wa.me` link the UI opens in a
 new tab) and the message is marked sent. A successful send also moves the lead to
-`contacted`, creates the follow-up todo three days out (`category` and `source`
+`contacted`, creates the follow-up todo two days out (`category` and `source`
 `outreach`, `lead_id` set) and logs a communication. The assistant cannot send: its
 `request_send` tool only creates a pending action of kind `send_outreach`, and its
 `confirm_action` is refused with `{"error": "confirmation must come in a later message"}`
@@ -1153,3 +1153,47 @@ All need a session except `POST /vault/webhook`. Money amounts are whole minor u
 `set_allocation_rules(rules[], income_type?, remainder_bucket?, default_bucket?,
 split_unallocated?)`, `get_finance(view, period?, category?, bucket?)`. `show_view` takes
 `budget`.
+
+## 14. Sales pipeline addendum — endpoints (branch `crm-pipeline`)
+
+All need a session. Every write returns `changes` (or `change`) for the Undo strip.
+
+### Lead fields added
+`GET /leads` and `GET /leads/{id}` now carry `stage`, `stage_label`, `stage_reason`,
+`next_action`, `needs_reply`, `first_contact_at`, `first_reply_at`, `last_follow_up_at`,
+`shop_code`, `owner_name`, `handle`, `platform`, `facebook_url`, `tiktok_url`,
+`instagram_url`, `followers`, `found_at`, `origin` (`cold` / `warm` / `referral`),
+`referred_by` (`{id, name}` of the client, or null), `message_format` (`demo_first` /
+`demo_on_reply`), `evidence_problem`, `evidence_link`, `evidence_stated_by`, `fit_score`,
+`score_pain`, `score_reach`, `score_online`, `score_pay`, `demo_url`, `offer_url`,
+`whatsapp_url` (the chat link, no text) and `extra` (columns the import had no field for).
+`GET /leads/{id}` also returns `thread`: `[{id, at, from: "me"|"them", channel, text,
+source}]`, oldest first. `GET /leads` takes `stage`, `town` and `origin` beside `segment`
+and `status`. `PATCH /leads/{id}` accepts the card fields and `referred_by_client_id`.
+
+### Today and the one-tap actions
+| Endpoint | Body | Returns |
+|---|---|---|
+| `GET /leads/today` | | `{date, total, counts, sections[], stages[], lost_reasons[]}`. A section is `{key, title, count, items[]}`; keys are `replies`, `follow_ups`, `demos`, `payments`, `referrals`, `ready`. A lead item is `{key: "lead:<id>", kind: "lead", id, section, title, sub, stage, due, text, draft_id, whatsapp_url, demo_url, fit_score, actions[]}`; `whatsapp_url` opens the chat with `text` typed in. A payment item has `kind: "payment"`, `client_id`; a referral item `kind: "referral"`. `ready` lists at most 30 and `count` is the real number |
+| `GET /leads/stages` | | `[{key, label, count}]` in pipeline order |
+| `GET /leads/{id}/thread` | | the thread alone |
+| `POST /leads/{id}/sent` | `{text?, channel?}` | Records that Bandile sent it himself: thread row, stage Contacted (or Followed up on a second send), follow-up date, the waiting draft dismissed. Sends nothing |
+| `POST /leads/{id}/stage` | `{stage, reason?, retry_on?}` | Moves the stage. 400 for Deposit paid, Live and Retainer (they follow payments) |
+| `POST /today/snooze` | `{kind: "lead"|"payment"|"referral", id, days?}` | Hides the item from Today for `days` (default 2) |
+| `POST /clients/{id}/referral-asked` | | Marks the referral ask as done |
+
+### Import
+| Endpoint | Body | Returns |
+|---|---|---|
+| `GET /leads/import/last` | | `{demo_base_url, targets[]}` |
+| `POST /leads/import/preview` | multipart: `files` (any number of `.csv` and `.json`), `demo_base_url?`, `mapping?` (JSON `{header: field}`; `""` leaves a column out) | The same shape as a run with `preview: true`; nothing is written |
+| `POST /leads/import/run` | the same | `{preview: false, import_id, batch_id, created, updated, unchanged, skipped, total_rows, drafts, messages, kept_fields, columns_mapped, unmapped_columns[], targets[], demo_base_url, links_without_base, problems[], rows[]}`. A row is `{name, action, matched_by, changed[], kept[], stage, messages, draft}`. `POST /changes/batch/{batch_id}/undo` takes the whole import back |
+
+CSV files are read first and `lead.json` files second; a lead in both is written once, the
+bundle's values winning. A lead is matched by shop code, then handle, then number, then
+email, then name.
+
+### Tools
+`update_lead(lead, stage?, reason?, retry_on?, …card fields)` is new and is in the voice
+set. `find_leads` takes `stage` and `view: "today"`. `log_communication` with a lead goes
+through the pipeline (a message from them is a reply; one from Bandile is a contact).

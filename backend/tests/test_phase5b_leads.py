@@ -428,10 +428,10 @@ def test_send_tap_on_whatsapp_marks_sent_creates_follow_up_and_cannot_be_undone(
     db = _db()
     todo = db.query(models.Todo).filter(models.Todo.id == out["follow_up_todo_id"]).one()
     assert (todo.text, todo.category, todo.source, todo.lead_id) == ("Follow up with Mercy Banda", "outreach", "outreach", lead_id)
-    assert todo.due_date == TODAY + timedelta(days=3) and todo.done is False
+    assert todo.due_date == TODAY + timedelta(days=2) and todo.done is False
     lead = db.query(models.Lead).filter(models.Lead.id == lead_id).one()
     assert lead.status == "contacted" and lead.last_contact_at is not None
-    assert lead.next_follow_up_at == TODAY + timedelta(days=3)
+    assert lead.next_follow_up_at == TODAY + timedelta(days=2)
     comm = db.query(models.Communication).one()
     assert (comm.lead_id, comm.direction, comm.source, comm.outreach_message_id) == (lead_id, "out", "outreach", mid)
     db.close()

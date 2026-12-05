@@ -455,6 +455,26 @@ button.chip.is-on{border-color:rgba(167,235,242,0.6);color:var(--glow);backgroun
 /* Business */
 .draft-subject{margin-top:var(--sp-2);font-weight:600;color:#fff}
 .draft-body{margin-top:var(--sp-2);color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere}
+/* Action bar: equal, thumb-sized buttons under an item. Wraps; never scrolls sideways. */
+.acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:var(--sp-2);min-width:0}
+.acts .btn{height:44px;min-width:0;padding:0 var(--sp-2);white-space:nowrap}
+/* Today item: a tappable heading, two lines of the prepared text, then its action bar. */
+.today-item{padding:var(--sp-3) var(--sp-1);border-bottom:1px solid var(--line);min-width:0}
+.today-item:last-child{border-bottom:0}
+.today-item .acts{grid-template-columns:repeat(auto-fit,minmax(72px,1fr))}
+.today-main{display:block;width:100%;min-width:0;padding:0 0 var(--sp-2);text-align:left;background:none;border:0;color:inherit;font:inherit;cursor:pointer}
+.today-main .row-title,.today-main .row-sub{white-space:normal;overflow-wrap:anywhere}
+.today-text{margin:0 0 var(--sp-2);font-size:var(--fs-sm);line-height:1.5;color:var(--text-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.row.is-link{cursor:pointer}
+/* Sheet: a modal that rises from the bottom on a phone, with its actions kept in reach. */
+.modal--sheet .modal-panel{width:min(600px,100%)}
+.sheet-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--sp-3);min-width:0}
+.sheet-head > div{min-width:0}
+.sheet-head .modal-title{overflow-wrap:anywhere}
+.sheet-acts{position:sticky;bottom:0;margin:var(--sp-5) calc(-1 * var(--sp-6)) calc(-1 * var(--sp-6));padding:var(--sp-3) var(--sp-6) var(--sp-4);background:var(--glass-solid);border-top:1px solid var(--line)}
+.kv{display:grid;grid-template-columns:minmax(92px,34%) minmax(0,1fr);gap:var(--sp-2) var(--sp-3);margin:0;font-size:var(--fs-sm)}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;color:var(--text);overflow-wrap:anywhere}
 .card--button{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;transition:border-color var(--t-base),transform var(--t-fast) var(--ease-out)}
 @media(hover:hover) and (pointer:fine){.card--button:hover{border-color:var(--edge-hi)}}
 .card--button:active{transform:scale(0.995)}
@@ -842,6 +862,9 @@ body.companion-on .companion,.companion.is-sample{display:flex}
   .form-row > .input,.form-row > .select{flex-basis:100%}
   .form-row > .input--num,.form-row > .input--narrow{flex:1 1 120px}
   .row--wrap .row-actions{width:100%;justify-content:flex-end}
+  .modal--sheet{align-items:flex-end;padding:0}
+  .modal--sheet .modal-panel{width:100%;max-height:88dvh;padding:var(--sp-5);border-radius:var(--r-xl) var(--r-xl) 0 0}
+  .sheet-acts{margin:var(--sp-5) calc(-1 * var(--sp-5)) calc(-1 * var(--sp-5));padding:var(--sp-3) var(--sp-5) calc(var(--sp-4) + env(safe-area-inset-bottom,0px))}
   .sy-meta{display:none}
   .msg{flex-wrap:wrap;gap:var(--sp-1) var(--sp-3)}
   .msg-who{width:auto;padding-top:0}
@@ -1357,6 +1380,16 @@ body.companion-on .companion,.companion.is-sample{display:flex}
         <div class="section-label">Tabs and filter chips</div>
         <div class="cluster"><div class="tabs"><button class="tab is-on">Pipeline</button><button class="tab">Clients</button><button class="tab">Portfolio</button></div>
           <div class="chips"><button class="chip is-on">All</button><button class="chip">Pharmacies · 4</button><span class="chip is-dim">Won</span></div></div>
+        <div class="section-label">Action bar and Today item</div>
+        <div class="today-item">
+          <button class="today-main"><div class="row-title">Maple Thread Boutique</div><div class="row-sub">Contacted · Fashion · Lusaka · 1d overdue</div></button>
+          <p class="today-text">Hello again, the page is still up if you want to see it. It takes two minutes to look through.</p>
+          <div class="acts"><button class="btn">WhatsApp</button><button class="btn btn--primary">Sent</button><button class="btn">Replied</button><button class="btn">Stage</button><button class="btn btn--ghost">Snooze</button></div>
+        </div>
+        <div class="hint">.today-item with .acts: equal 44px buttons that wrap. On a phone every action is one thumb tap.</div>
+        <div class="section-label">Facts list</div>
+        <dl class="kv"><dt>Source</dt><dd>Referral from Juniper Gifts</dd><dt>Score</dt><dd>7 · pain 2 · reach 2 · online 2 · pay 1</dd></dl>
+        <div class="hint">.kv: label and value pairs in a sheet. A sheet is .modal.modal--sheet with .sheet-head and a sticky .sheet-acts.</div>
         <div class="section-label">Toggles and badges</div>
         <div class="cluster"><button class="toggle is-on">Done</button><button class="toggle">Pending</button><button class="toggle is-off">Missed</button>
           <div class="seg"><button>1</button><button>2</button><button class="is-on">3</button><button>4</button><button>5</button></div></div>
@@ -1452,6 +1485,32 @@ body.companion-on .companion,.companion.is-sample{display:flex}
 </div><!-- /app -->
 
 <!-- ═══ SYLLABUS IMPORT ═══ -->
+<div id="lead-sheet" class="modal modal--sheet" role="dialog" aria-modal="true" aria-labelledby="lead-sheet-title" onclick="if(event.target===this)closeLead()">
+  <div class="modal-panel" id="lead-sheet-body"></div>
+</div>
+
+<div id="lead-import-modal" class="modal modal--sheet" role="dialog" aria-modal="true" aria-labelledby="limp-title" onclick="if(event.target===this)closeLeadImport()">
+  <div class="modal-panel">
+    <div class="sheet-head"><div><h2 class="modal-title" id="limp-title">Import leads</h2></div><button class="btn btn--icon" aria-label="Close" onclick="closeLeadImport()">✕</button></div>
+    <p class="hint">CSV files, lead.json files, or the whole leads folder. You see a preview first. Importing again updates and never duplicates, and never overwrites what you changed by hand.</p>
+    <div class="form-grid mt-5">
+      <label class="hint full" for="limp-files">CSV or lead.json files</label>
+      <input class="input input--file full" id="limp-files" type="file" multiple accept=".csv,.json,text/csv,application/json" onchange="limpPick(this,false)">
+      <label class="hint full" for="limp-folder">Or the leads folder</label>
+      <input class="input input--file full" id="limp-folder" type="file" webkitdirectory multiple onchange="limpPick(this,true)">
+      <label class="hint full" for="limp-base">Demo site address</label>
+      <input class="input full" id="limp-base" type="url" inputmode="url" placeholder="https://…" autocomplete="off">
+    </div>
+    <div id="limp-msg" class="hint mt-3" role="status"></div>
+    <div id="limp-preview" class="mt-3"></div>
+    <div class="sheet-acts acts">
+      <button class="btn" onclick="closeLeadImport()">Close</button>
+      <button class="btn" id="limp-preview-btn" onclick="leadImportPreview()">Preview</button>
+      <button class="btn btn--primary" id="limp-go" onclick="leadImportRun()" disabled>Import</button>
+    </div>
+  </div>
+</div>
+
 <div id="sy-import-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="sy-imp-title" onclick="if(event.target===this)closeSyllabusImport()">
   <div class="modal-panel">
     <h2 class="modal-title" id="sy-imp-title">Import tracker CSV</h2>
@@ -2047,7 +2106,7 @@ function renderHome(){
         ?`<div class="check" role="checkbox" aria-checked="false" aria-label="Complete: ${escHtml(it.title)}" tabindex="0" onclick="ccComplete(${Number(it.target_id)},this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">${CC_ICON_CHECK}</div>`
         :it.category==="alert"?CC_NO_CHECK
         :`<div class="check static" aria-hidden="true"></div>`;
-      return `<div class="row cc-item" data-id="${escHtml(it.id)}"${it.category==="task"&&it.target_id?` data-rec="task:${Number(it.target_id)}"`:""}>
+      return `<div class="row cc-item${it.target_type==="pipeline"?" is-link":""}" data-id="${escHtml(it.id)}"${it.category==="task"&&it.target_id?` data-rec="task:${Number(it.target_id)}"`:""}${it.target_type==="pipeline"?` role="button" tabindex="0" onclick="if(!event.target.closest('button,input,a'))openBusinessTile('pipeline')" onkeydown="if(event.key==='Enter'&&event.target===this)openBusinessTile('pipeline')"`:""}>
         ${cb}
         <span class="dot dot--sm cat-${escHtml(it.category)}"></span>
         <div class="row-main" title="${escHtml(it.reason||"")}${it.suggested_action?` — ${escHtml(it.suggested_action)}`:""}">
@@ -4237,12 +4296,14 @@ async function applyDirective(d){
     if(spec.tabs.includes(d.tab)){BIZ.tab=d.tab;try{localStorage.setItem("founderOS_bizTab",d.tab);}catch(_){}}
     BIZ.clientId=null;
     if(f.segment!==undefined)BIZ.segment=String(f.segment);
+    if(f.stage!==undefined)BIZ.stage=_stageKey(f.stage);
+    if(f.town!==undefined)BIZ.town=String(f.town);
     if(f.show_closed!==undefined)BIZ.showClosed=!!f.show_closed;
     if(f.show_paused!==undefined)BIZ.showPaused=!!f.show_paused;
     if(rec){
       if(rec.type==="client")BIZ.clientId=Number(rec.id);
       else if(rec.parent&&rec.parent.type==="client")BIZ.clientId=Number(rec.parent.id);
-      if(rec.type==="lead"){BIZ.segment="";BIZ.showClosed=true;}     // nothing may hide the row
+      if(rec.type==="lead"){BIZ.segment="";BIZ.stage="";BIZ.town="";BIZ.showClosed=true;}     // nothing may hide the row
       if(rec.type==="project")BIZ.showPaused=true;
     }
   }
@@ -4257,6 +4318,8 @@ async function applyDirective(d){
     if(el)el.scrollIntoView({block:"start",behavior:_reducedMotion()?"auto":"smooth"});
   }
   if(rec)await focusRecord(rec.type,rec.id);
+  if(rec&&rec.type==="lead")openLead(Number(rec.id));
+  else closeLead();
 }
 
 // A write that has just landed: mark the rows it made and read the page again, quietly.
@@ -4591,8 +4654,16 @@ function toggleLiveVoice(){
    A page for looking and for one-tap corrections. Facts come in through the talk bar.
 ═══════════════════════════════════════════════════ */
 const BIZ_TABS=["pipeline","clients","portfolio","brand"];
-const BIZ={tab:null,segment:"",clientId:null,showClosed:false,showPaused:false,drafts:{},seq:0};
-const LEAD_GROUPS=[["new","New"],["qualified","Qualified"],["contacted","Contacted"],["replied","Replied"],["converted","Converted"]];
+const BIZ={tab:null,segment:"",stage:"",town:"",clientId:null,showClosed:false,showPaused:false,drafts:{},today:{},stages:[],lostReasons:[],seq:0};
+// Pipeline stages, in the order a sale runs. The server's list (GET /leads/today) is the truth.
+const LEAD_STAGES=[["new","New"],["qualified","Qualified"],["contacted","Contacted"],["followed_up","Followed up"],["in_conversation","In conversation"],["demo","Demo"],["offer_sent","Offer sent"],["deposit_paid","Deposit paid"],["live","Live"],["retainer","Retainer"],["later","Later"],["lost","Lost"]];
+const STAGE_BADGE={new:"badge--muted",qualified:"badge--glow",contacted:"badge--glow",followed_up:"badge--warn",in_conversation:"badge--purple",demo:"badge--purple",offer_sent:"badge--purple",deposit_paid:"badge--success",live:"badge--success",retainer:"badge--success",later:"badge--muted",lost:"badge--danger"};
+function _stageKey(v){
+  const slug=String(v||"").trim().toLowerCase().replace(/[-_]+/g," ");
+  const hit=LEAD_STAGES.find(([k,l])=>k.replace(/_/g," ")===slug||l.toLowerCase()===slug);
+  return hit?hit[0]:"";
+}
+function _stageBadge(key,label){return `<span class="badge ${STAGE_BADGE[key]||"badge--muted"}">${escHtml(label||(LEAD_STAGES.find(x=>x[0]===key)||[0,key])[1])}</span>`;}
 const DEAL_PATH=["lead","proposal","negotiation","won"];
 
 function _bizTab(){
@@ -4695,15 +4766,22 @@ async function renderBusiness(){
 
 /* ── Pipeline ── */
 async function renderPipeline(){
-  const seg=BIZ.segment;
-  const [segments,leads,drafts,stats]=await Promise.all([
+  const seg=BIZ.segment, stage=BIZ.stage;
+  const query="/leads?limit=300"+(seg?`&segment=${encodeURIComponent(seg)}`:"")+(stage?`&stage=${encodeURIComponent(stage)}`:"")+(BIZ.town?`&town=${encodeURIComponent(BIZ.town)}`:"");
+  const [today,stages,segments,leads,allDrafts,stats]=await Promise.all([
+    _bizGet("/leads/today"),
+    _bizGet("/leads/stages"),
     _bizGet("/leads/segments"),
-    _bizGet("/leads?limit=300"+(seg?`&segment=${encodeURIComponent(seg)}`:"")),
+    _bizGet(query),
     _bizGet("/outreach?status=draft"),
     _bizGet("/outreach/stats"),
   ]);
   BIZ.drafts={};
-  drafts.forEach(d=>{BIZ.drafts[d.id]=d;});
+  allDrafts.forEach(d=>{BIZ.drafts[d.id]=d;});
+  BIZ.stages=today.stages||[];
+  BIZ.lostReasons=today.lost_reasons||[];
+  // Drafts an import brought are worked from Today (Ready to contact), not from this card.
+  const drafts=allDrafts.filter(d=>d.created_by!=="import");
   const t=stats.totals||{};
   const funnel=`<div class="card">
     <div class="card-head"><div class="card-title"><span>Outreach, last ${Number(stats.days||90)} days</span></div><span class="badge badge--muted">${Number(t.leads||0)} leads</span></div>
@@ -4730,44 +4808,329 @@ async function renderPipeline(){
     </div>`).join("")}</div>
   </div>`:"";
 
+  const stageChips=`<div class="chips" role="group" aria-label="Stage">
+    <button class="chip ${stage?"":"is-on"}" onclick="pipelineStage('')">All · ${stages.reduce((n,s)=>n+Number(s.count||0),0)}</button>
+    ${stages.filter(s=>s.count||s.key===stage).map(s=>`<button class="chip ${stage===s.key?"is-on":""}" data-stage="${escHtml(s.key)}" onclick="pipelineStage(this.dataset.stage)">${escHtml(s.label)} · ${Number(s.count)}</button>`).join("")}
+  </div>`;
   const named=segments.filter(s=>s.segment);
-  const chips=named.length?`<div class="chips" role="group" aria-label="Segment">
-    <button class="chip ${seg?"":"is-on"}" onclick="pipelineSegment('')">All</button>
+  const chips=named.length>1?`<div class="chips mt-3" role="group" aria-label="Sector">
+    <button class="chip ${seg?"":"is-on"}" onclick="pipelineSegment('')">All sectors</button>
     ${named.map(s=>`<button class="chip ${seg===s.segment?"is-on":""}" data-seg="${escHtml(s.segment)}" onclick="pipelineSegment(this.dataset.seg)">${escHtml(_cap(s.segment))} · ${Number(s.total)}</button>`).join("")}
   </div>`:"";
 
-  const groups=LEAD_GROUPS.map(([status,label])=>{
-    const rows=leads.filter(l=>l.status===status);
+  const open=leads.filter(l=>l.stage!=="lost");
+  const groups=LEAD_STAGES.filter(([key])=>key!=="lost").map(([key,label])=>{
+    const rows=open.filter(l=>l.stage===key);
     if(!rows.length)return "";
     return `<div class="section-label">${label} · ${rows.length}</div><div class="list">${rows.map(_leadRow).join("")}</div>`;
   }).join("");
-  const closed=leads.filter(l=>l.status==="disqualified"||l.status==="lost");
-  const closedBlock=closed.length?`<div class="section-label">Disqualified and lost · ${closed.length}</div>
-    ${BIZ.showClosed?`<div class="list">${closed.map(_leadRow).join("")}</div>`:""}
-    <button class="btn btn--ghost btn--sm" onclick="BIZ.showClosed=!BIZ.showClosed;renderBusiness()">${BIZ.showClosed?"Hide":"Show"}</button>`:"";
+  const closed=leads.filter(l=>l.stage==="lost");
+  const showClosed=BIZ.showClosed||stage==="lost";
+  const closedBlock=closed.length?`<div class="section-label">Lost · ${closed.length}</div>
+    ${showClosed?`<div class="list">${closed.map(_leadRow).join("")}</div>`:""}
+    ${stage==="lost"?"":`<button class="btn btn--ghost btn--sm" onclick="BIZ.showClosed=!BIZ.showClosed;renderBusiness()">${BIZ.showClosed?"Hide":"Show"}</button>`}`:"";
   const list=`<div class="card">
-    <div class="card-head"><div class="card-title"><span>Leads</span></div><span class="badge badge--muted">${leads.length}</span></div>
-    ${leads.length?groups+closedBlock:`<div class="empty">No leads yet. Tell Founder OS who you plan to approach.</div>`}
+    <div class="card-head"><div class="card-title"><span>Leads</span></div><div class="cluster"><span class="badge badge--muted">${leads.length}</span><button class="btn btn--sm" id="lead-import-btn" onclick="openLeadImport()">Import</button></div></div>
+    ${stageChips}${chips}
+    ${leads.length?groups+closedBlock:`<div class="empty">${stage||seg?"No leads match this filter.":"No leads yet. Import a file, or tell Founder OS who you plan to approach."}</div>`}
   </div>`;
-  return funnel+draftCards+chips+list;
+  return _todayCard(today)+list+draftCards+funnel;
+}
+
+// Today: what needs him now, most urgent first. Every button is one request with Undo.
+function _todayCard(today){
+  BIZ.today={};
+  const sections=(today.sections||[]).filter(s=>Number(s.count)>0);
+  const body=sections.map(s=>{
+    const more=Number(s.count)-s.items.length;
+    return `<div class="section-label">${escHtml(s.title)} · ${Number(s.count)}</div>
+      ${s.items.map(_todayItem).join("")}
+      ${more>0?`<div class="hint mt-3">and ${more} more. They come up as you work through these.</div>`:""}`;
+  }).join("");
+  return `<div class="card" id="pl-today">
+    <div class="card-head"><div class="card-title"><span>Today</span></div><span class="badge ${Number(today.total)?"badge--warn":"badge--muted"}">${Number(today.total||0)}</span></div>
+    ${sections.length?body:`<div class="empty">Nothing needs you in the pipeline today.</div>`}
+  </div>`;
+}
+function _todayItem(it){
+  BIZ.today[it.key]=it;
+  const id=Number(it.id), key=escHtml(it.key), kind=escHtml(it.kind);
+  const acts=[];
+  if(it.kind==="lead"){
+    const has=a=>(it.actions||[]).includes(a);
+    // The link only opens the chat with the text typed in. He sends it, then taps Sent.
+    if(it.whatsapp_url)acts.push(`<a class="btn" href="${escHtml(it.whatsapp_url)}" target="_blank" rel="noopener">WhatsApp</a>`);
+    else if(it.text)acts.push(`<button class="btn" onclick="todayCopy('${key}')">Copy</button>`);
+    if(has("sent"))acts.push(`<button class="btn btn--primary" onclick="leadTap(this,${id},'sent')">Sent</button>`);
+    if(has("replied"))acts.push(`<button class="btn" onclick="leadTap(this,${id},'replied')">Replied</button>`);
+    if(has("stage"))acts.push(`<button class="btn" onclick="openStagePicker(${id})">Stage</button>`);
+  }else if(it.kind==="payment"){
+    acts.push(`<button class="btn btn--primary" onclick="_bizTap(this,'POST','/payments/${id}/paid')">Paid</button>`);
+  }else if(it.kind==="referral"){
+    acts.push(`<button class="btn btn--primary" onclick="_bizTap(this,'POST','/clients/${id}/referral-asked')">Asked</button>`);
+  }
+  acts.push(`<button class="btn btn--ghost" onclick="_bizTap(this,'POST','/today/snooze',{kind:'${kind}',id:${id}})">Snooze</button>`);
+  const open=it.kind==="lead"?`openLead(${id})`:`BIZ.clientId=${Number(it.client_id||0)};businessTab('clients')`;
+  return `<div class="today-item" data-today="${key}">
+    <button class="today-main" onclick="${open}"><div class="row-title">${escHtml(it.title)}</div><div class="row-sub">${escHtml(it.sub||"")}</div></button>
+    ${it.text?`<p class="today-text">${escHtml(it.text)}</p>`:""}
+    <div class="acts">${acts.join("")}</div>
+  </div>`;
+}
+async function todayCopy(key){
+  const it=BIZ.today[key];
+  if(!it||!it.text)return;
+  try{await navigator.clipboard.writeText(it.text);showToast("Copied","success");}
+  catch(_){showToast("Could not copy. Open the lead and select the text.","error");}
+}
+// Sent and Replied: one request each. Sent records that he sent it himself; nothing is sent here.
+function leadTap(btn,id,what){
+  return _bizTap(btn,"POST",`/leads/${Number(id)}/${what==="sent"?"sent":"replied"}`,null,_afterLeadTap);
+}
+function _afterLeadTap(){
+  renderBusiness();
+  if(LEADSHEET.id&&LEADSHEET.view==="card")openLead(LEADSHEET.id);
 }
 
 function _leadRow(l){
   const id=Number(l.id);
-  const who=escHtml(l.name)+(l.company&&l.company!==l.name?` <span class="muted">· ${escHtml(l.company)}</span>`:"");
-  const sub=[l.segment?_cap(l.segment):"",l.location||"",l.open_follow_up&&l.open_follow_up.due_date?`follow up ${_day(l.open_follow_up.due_date)}`:""].filter(Boolean).map(escHtml).join(" · ");
-  const score=l.qualification_score!=null?`<span class="badge ${Number(l.qualification_score)>=50?"badge--glow":"badge--muted"}" title="Qualification score">${Number(l.qualification_score)}</span>`:"";
-  const last=l.last_message?`<span class="badge badge--muted">${escHtml(l.last_message.channel)} · ${escHtml(l.last_message.status)}</span>`:"";
+  const who=escHtml(l.name)+(l.owner_name?` <span class="muted">· ${escHtml(l.owner_name)}</span>`:(l.company&&l.company!==l.name?` <span class="muted">· ${escHtml(l.company)}</span>`:""));
+  const when=l.next_follow_up_at?`${l.stage==="later"?"try again":"follow up"} ${_day(l.next_follow_up_at)}`:"";
+  const sub=[l.segment?_cap(l.segment):"",l.location||"",when,l.stage==="lost"||l.stage==="later"?(l.stage_reason||""):""].filter(Boolean).map(escHtml).join(" · ");
+  const score=l.fit_score!=null?`<span class="badge badge--muted" title="Fit score">${Number(l.fit_score)}</span>`
+    :l.qualification_score!=null?`<span class="badge ${Number(l.qualification_score)>=50?"badge--glow":"badge--muted"}" title="Qualification score">${Number(l.qualification_score)}</span>`:"";
+  const waiting=l.needs_reply?`<span class="badge badge--warn">Reply waiting</span>`:"";
   let action="";
-  if(l.status==="contacted")action=`<button class="btn btn--sm" onclick="_bizTap(this,'POST','/leads/${id}/replied')">Replied</button>`;
-  else if(l.status==="replied")action=`<button class="btn btn--primary btn--sm" onclick="_bizTap(this,'POST','/leads/${id}/convert')">Convert</button>`;
-  return `<div class="row row--wrap" data-rec="lead:${id}">
+  if(l.status==="contacted")action=`<button class="btn btn--sm" onclick="event.stopPropagation();_bizTap(this,'POST','/leads/${id}/replied')">Replied</button>`;
+  else if(l.status==="replied")action=`<button class="btn btn--primary btn--sm" onclick="event.stopPropagation();_bizTap(this,'POST','/leads/${id}/convert')">Convert</button>`;
+  return `<div class="row row--wrap is-link" data-rec="lead:${id}" role="button" tabindex="0" onclick="openLead(${id})" onkeydown="if(event.key==='Enter'&&event.target===this){this.click();}">
     <div class="row-main"><div class="row-title">${who}</div>${sub?`<div class="row-sub">${sub}</div>`:""}</div>
-    ${score}${last}${action?`<div class="row-actions">${action}</div>`:""}
+    ${waiting}${score}${action?`<div class="row-actions">${action}</div>`:""}
   </div>`;
 }
 
 function pipelineSegment(seg){BIZ.segment=seg||"";renderBusiness();}
+function pipelineStage(stage){BIZ.stage=stage||"";renderBusiness();}
+
+/* ── Lead sheet: the card, the thread and the stage picker ── */
+const LEADSHEET={id:null,view:"card",lead:null,back:"list"};
+function closeLead(){
+  const m=document.getElementById("lead-sheet");
+  if(m&&m.classList.contains("show")){m.classList.remove("show");LEADSHEET.id=null;setFocus(null);}
+}
+function _leadLinks(l,wa){
+  const links=[["WhatsApp",wa],["Demo",l.demo_url],["Offer",l.offer_url],["TikTok",l.tiktok_url],["Instagram",l.instagram_url],["Facebook",l.facebook_url],["Evidence",l.evidence_link],["Website",l.website]];
+  return links.filter(x=>x[1]&&/^https?:\/\//i.test(x[1])).map(([label,url])=>`<a class="chip" href="${escHtml(url)}" target="_blank" rel="noopener">${label}</a>`).join("");
+}
+async function openLead(id){
+  const m=document.getElementById("lead-sheet"), host=document.getElementById("lead-sheet-body");
+  if(!m||!host)return;
+  LEADSHEET.id=Number(id);LEADSHEET.view="card";
+  if(!m.classList.contains("show")){host.innerHTML=`<div class="skel skel-row"></div><div class="skel skel-row"></div>`;m.classList.add("show");}
+  let l;
+  try{l=await _bizGet(`/leads/${Number(id)}`);}
+  catch(_){host.innerHTML=`<div class="empty">Could not open that lead.</div><div class="sheet-acts acts"><button class="btn" onclick="closeLead()">Close</button></div>`;return;}
+  if(LEADSHEET.id!==Number(id)||LEADSHEET.view!=="card")return;
+  LEADSHEET.lead=l;
+  setFocus("lead",id);
+  const parts=[["pain",l.score_pain],["reach",l.score_reach],["online",l.score_online],["pay",l.score_pay]].filter(x=>x[1]!=null).map(x=>`${x[0]} ${Number(x[1])}`).join(" · ");
+  const source=l.origin?_cap(l.origin)+(l.referred_by?` from ${l.referred_by.name}`:""):"";
+  const fmt=l.message_format==="demo_first"?"Demo first":l.message_format==="demo_on_reply"?"Demo on reply":"";
+  const facts=[
+    ["Owner",l.owner_name],["Town",l.location],["Sector",l.segment?_cap(l.segment):""],
+    ["Handle",l.handle?"@"+l.handle+(l.platform?` (${l.platform})`:""):""],
+    ["Followers",l.followers!=null?Number(l.followers).toLocaleString("en-GB"):""],
+    ["Score",l.fit_score!=null?`${Number(l.fit_score)}${parts?" · "+parts:""}`:""],
+    ["Source",source],["Format",fmt],["Found",l.found_at?_day(l.found_at):""],
+    [l.stage==="later"?"Try again":"Follow up",l.next_follow_up_at?_day(l.next_follow_up_at):""],
+    ["Reason",l.stage==="lost"||l.stage==="later"?l.stage_reason:""],
+    ["Next",l.next_action],["Shop code",l.shop_code],["Number",l.whatsapp||l.phone],["Email",l.email],
+  ].filter(x=>x[1]);
+  const extra=Object.entries(l.extra||{}).filter(([,v])=>v!==null&&typeof v!=="object"&&String(v)!=="");
+  const draft=(l.messages||[]).filter(x=>x.direction==="out"&&x.status==="draft").pop();
+  const thread=(l.thread||[]).map(x=>`<div class="result"><div class="row-sub">${x.from==="me"?"You":"Them"} · ${escHtml(x.at?_day(x.at):"")}${x.channel?" · "+escHtml(x.channel):""}</div><div class="draft-body">${escHtml(x.text||"")}</div></div>`).join("");
+  const text=draft?(draft.body||""):"";
+  const wa=l.whatsapp_url?l.whatsapp_url+(text?(l.whatsapp_url.includes("?")?"&":"?")+`text=${encodeURIComponent(text)}`:""):"";
+  const byHand=!["deposit_paid","live","retainer"].includes(l.stage);
+  const links=_leadLinks(l,wa);
+  host.innerHTML=`<div class="sheet-head">
+      <div><h2 class="modal-title" id="lead-sheet-title">${escHtml(l.name)}</h2>
+        <div class="cluster">${_stageBadge(l.stage,l.stage_label)}${l.needs_reply?`<span class="badge badge--warn">Reply waiting</span>`:""}</div></div>
+      <button class="btn btn--icon" aria-label="Close" onclick="closeLead()">✕</button>
+    </div>
+    ${links?`<div class="chips mt-3">${links}</div>`:""}
+    ${l.evidence_problem?`<div class="section-label">Evidence</div><div class="result">${escHtml(l.evidence_problem)}${l.evidence_stated_by?` <span class="muted">· ${escHtml(l.evidence_stated_by)}</span>`:""}</div>`:""}
+    ${facts.length?`<div class="section-label">Details</div>
+    <dl class="kv">${facts.map(([k,v])=>`<dt>${escHtml(k)}</dt><dd>${escHtml(String(v))}</dd>`).join("")}</dl>`:""}
+    ${draft?`<div class="section-label">Draft, not sent</div><div class="result"><div class="draft-body">${escHtml(text)}</div></div>`:""}
+    <div class="section-label">Thread</div>
+    ${thread||`<div class="empty">No messages yet. Tap Sent after you message them, or tell Founder OS what was said.</div>`}
+    ${l.notes?`<div class="section-label">Notes</div><div class="result">${escHtml(l.notes)}</div>`:""}
+    ${extra.length?`<div class="section-label">Other details</div><dl class="kv">${extra.map(([k,v])=>`<dt>${escHtml(_cap(String(k).replace(/_/g," ")))}</dt><dd>${escHtml(String(v))}</dd>`).join("")}</dl>`:""}
+    <div class="sheet-acts acts">
+      ${wa?`<a class="btn" href="${escHtml(wa)}" target="_blank" rel="noopener">WhatsApp</a>`:""}
+      ${byHand?`<button class="btn btn--primary" onclick="leadTap(this,${Number(l.id)},'sent')">Sent</button>
+      <button class="btn" onclick="leadTap(this,${Number(l.id)},'replied')">Replied</button>
+      <button class="btn" onclick="openStagePicker(${Number(l.id)})">Stage</button>`:`<button class="btn" onclick="closeLead()">Close</button>`}
+    </div>
+    ${byHand?"":`<p class="hint mt-3">This stage follows the payments.</p>`}`;
+}
+// Two taps to move a stage: open the picker, pick. Lost asks for a reason with one more tap.
+function openStagePicker(id,lost){
+  const m=document.getElementById("lead-sheet"), host=document.getElementById("lead-sheet-body");
+  if(!m||!host)return;
+  const wasCard=LEADSHEET.id===Number(id)&&m.classList.contains("show")&&LEADSHEET.view==="card";
+  if(!lost)LEADSHEET.back=wasCard?"card":"list";
+  LEADSHEET.id=Number(id);
+  LEADSHEET.view="stage";
+  const row=Object.values(BIZ.today||{}).find(t=>t.kind==="lead"&&Number(t.id)===Number(id));
+  const name=(LEADSHEET.lead&&Number(LEADSHEET.lead.id)===Number(id)?LEADSHEET.lead.name:(row&&row.title))||"this lead";
+  const stages=(BIZ.stages&&BIZ.stages.length?BIZ.stages:LEAD_STAGES.map(([key,label])=>({key,label,by_hand:!["deposit_paid","live","retainer"].includes(key)})));
+  const reasons=BIZ.lostReasons&&BIZ.lostReasons.length?BIZ.lostReasons:["No reply","Not interested","Other"];
+  const back=lost?`openStagePicker(${Number(id)})`:(LEADSHEET.back==="card"?`openLead(${Number(id)})`:"closeLead()");
+  const body=lost
+    ?`<p class="hint">Why is it lost?</p><div class="acts mt-3">${reasons.map(r=>`<button class="btn" data-reason="${escHtml(r)}" onclick="setLeadStage(this,${Number(id)},'lost',this.dataset.reason)">${escHtml(r)}</button>`).join("")}</div>`
+    :`<div class="acts mt-3">${stages.filter(s=>s.by_hand).map(s=>s.key==="lost"
+        ?`<button class="btn btn--danger" onclick="openStagePicker(${Number(id)},true)">Lost</button>`
+        :`<button class="btn" data-stage="${escHtml(s.key)}" onclick="setLeadStage(this,${Number(id)},this.dataset.stage)">${escHtml(s.label)}</button>`).join("")}</div>
+      <p class="hint mt-3">Later sets a date to try again. Deposit paid, Live and Retainer follow the payments.</p>`;
+  host.innerHTML=`<div class="sheet-head"><div><h2 class="modal-title" id="lead-sheet-title">Move ${escHtml(name)}</h2></div><button class="btn btn--icon" aria-label="Close" onclick="closeLead()">✕</button></div>
+    ${body}
+    <div class="sheet-acts acts"><button class="btn" onclick="${back}">Back</button></div>`;
+  m.classList.add("show");
+}
+async function setLeadStage(btn,id,stage,reason){
+  const back=LEADSHEET.back;
+  const data=await _bizTap(btn,"POST",`/leads/${Number(id)}/stage`,{stage,reason:reason||null});
+  if(!data)return;
+  if(back==="card")openLead(id);else closeLead();
+}
+
+/* ── Lead import: files or the leads folder, preview, then one batch with one Undo ── */
+const LIMP={files:[],mapping:{},busy:false};
+async function openLeadImport(){
+  const m=document.getElementById("lead-import-modal");
+  if(!m)return;
+  LIMP.files=[];LIMP.mapping={};
+  ["limp-files","limp-folder"].forEach(i=>{const el=document.getElementById(i);if(el)el.value="";});
+  document.getElementById("limp-msg").textContent="";
+  document.getElementById("limp-preview").innerHTML="";
+  const go=document.getElementById("limp-go");
+  go.disabled=true;go.textContent="Import";
+  m.classList.add("show");
+  try{
+    const last=await _bizGet("/leads/import/last");
+    const base=document.getElementById("limp-base");
+    if(base&&!base.value&&last.demo_base_url)base.value=last.demo_base_url;
+  }catch(_){}
+}
+function closeLeadImport(){const m=document.getElementById("lead-import-modal");if(m)m.classList.remove("show");}
+function limpPick(input,folder){
+  // From a folder only the lead.json files are read: videos and images never leave the device.
+  const picked=[...input.files].filter(f=>folder?f.name==="lead.json":/\.(csv|json)$/i.test(f.name));
+  const other=LIMP.files.filter(f=>f._folder!==folder);
+  picked.forEach(f=>{f._folder=folder;});
+  LIMP.files=other.concat(picked);
+  LIMP.mapping={};
+  const csv=LIMP.files.filter(f=>/\.csv$/i.test(f.name)).length, json=LIMP.files.length-csv;
+  document.getElementById("limp-msg").textContent=LIMP.files.length?`${csv} CSV file${csv===1?"":"s"}, ${json} lead file${json===1?"":"s"} chosen. Tap Preview.`:"No CSV or lead.json file in that choice.";
+  document.getElementById("limp-preview").innerHTML="";
+  const go=document.getElementById("limp-go");
+  go.disabled=true;go.textContent="Import";
+}
+function _limpForm(){
+  const fd=new FormData();
+  LIMP.files.forEach(f=>fd.append("files",f,f.webkitRelativePath||f.name));
+  const base=(document.getElementById("limp-base").value||"").trim();
+  if(base)fd.append("demo_base_url",base);
+  if(Object.keys(LIMP.mapping).length)fd.append("mapping",JSON.stringify(LIMP.mapping));
+  return fd;
+}
+async function _limpPost(path){
+  const r=await fetch(`${API_BASE}${path}`,{method:"POST",body:_limpForm()});
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(typeof data.detail==="string"?data.detail:("HTTP "+r.status));
+  return data;
+}
+function limpMap(header,target){
+  if(target==="__extra")delete LIMP.mapping[header];else LIMP.mapping[header]=target;
+  leadImportPreview();
+}
+function _limpSummary(d){
+  const bits=[`${Number(d.created)} new`,`${Number(d.updated)} updated`,`${Number(d.unchanged)} unchanged`];
+  if(d.skipped)bits.push(`${Number(d.skipped)} skipped`);
+  if(d.drafts)bits.push(`${Number(d.drafts)} draft${d.drafts===1?"":"s"}`);
+  if(d.messages)bits.push(`${Number(d.messages)} message${d.messages===1?"":"s"}`);
+  return bits.join(" · ");
+}
+function _limpRender(d){
+  const notes=[];
+  if(d.kept_fields)notes.push(`${Number(d.kept_fields)} field${d.kept_fields===1?"":"s"} you changed by hand ${d.kept_fields===1?"is":"are"} kept as you left ${d.kept_fields===1?"it":"them"}.`);
+  if(d.links_without_base)notes.push(`${Number(d.links_without_base)} demo and offer links are left out: give the demo site address.`);
+  (d.problems||[]).forEach(x=>notes.push(String(x)));
+  const targets=d.targets||[];
+  const unmapped=d.unmapped_columns||[];
+  const cols=unmapped.concat(Object.keys(LIMP.mapping).filter(h=>!unmapped.includes(h)));
+  const mapping=cols.length?`<div class="section-label">Columns with no field</div>
+    <p class="hint">Kept on the lead as an extra detail unless you point them at a field.</p>
+    ${cols.map(h=>`<div class="field"><div class="hint">${escHtml(h)}</div><select class="select" data-h="${escHtml(h)}" aria-label="Field for ${escHtml(h)}" onchange="limpMap(this.dataset.h,this.value)">
+      <option value="__extra">Keep as an extra detail</option><option value="" ${LIMP.mapping[h]===""?"selected":""}>Leave out</option>
+      ${targets.map(t=>`<option value="${escHtml(t)}" ${LIMP.mapping[h]===t?"selected":""}>${escHtml(_cap(t.replace(/_/g," ")))}</option>`).join("")}</select></div>`).join("")}`:"";
+  const rows=(d.rows||[]).map(r=>{
+    const changed=r.action==="updated"&&r.changed&&r.changed.length?r.changed.length+" field"+(r.changed.length===1?"":"s"):"";
+    const detail=[r.stage||"",changed,r.messages?r.messages+" msg":"",r.draft?"draft":"",r.kept&&r.kept.length?"kept "+r.kept.join(", "):""].filter(Boolean).join(" · ");
+    return `<div class="row"><div class="row-main"><div class="row-title">${escHtml(r.name)}</div>${detail?`<div class="row-sub">${escHtml(detail)}</div>`:""}</div><span class="badge ${r.action==="created"?"badge--success":r.action==="updated"?"badge--glow":"badge--muted"}">${escHtml(r.action==="created"?"new":r.action)}</span></div>`;
+  }).join("");
+  const more=Number(d.created)+Number(d.updated)+Number(d.unchanged)-(d.rows||[]).length;
+  return `<div class="result"><b>${escHtml(_limpSummary(d))}</b>${notes.map(n=>`<div class="row-sub wrap">${escHtml(n)}</div>`).join("")}</div>
+    ${mapping}
+    <div class="section-label">${d.preview?"What will happen":"What happened"}</div>
+    <div class="list">${rows}</div>${more>0?`<div class="hint mt-3">and ${more} more.</div>`:""}`;
+}
+async function leadImportPreview(){
+  const msg=document.getElementById("limp-msg"), go=document.getElementById("limp-go");
+  if(!LIMP.files.length){msg.textContent="Choose files or the leads folder first.";return;}
+  if(LIMP.busy)return;
+  LIMP.busy=true;go.disabled=true;msg.textContent="Reading…";
+  try{
+    const d=await _limpPost("/leads/import/preview");
+    document.getElementById("limp-preview").innerHTML=_limpRender(d);
+    msg.textContent="Nothing has been imported yet.";
+    const n=Number(d.created)+Number(d.updated);
+    go.disabled=!n;
+    go.textContent=n?`Import ${n}`:"Import";
+  }catch(e){msg.textContent="Could not read that: "+e.message;}
+  LIMP.busy=false;
+}
+async function leadImportRun(){
+  const msg=document.getElementById("limp-msg"), go=document.getElementById("limp-go");
+  if(LIMP.busy||!LIMP.files.length)return;
+  LIMP.busy=true;go.disabled=true;msg.textContent="Importing…";
+  try{
+    const d=await _limpPost("/leads/import/run");
+    document.getElementById("limp-preview").innerHTML=`<div class="cluster"><span class="badge badge--success">Imported</span>${d.batch_id?`<button class="btn btn--sm" id="limp-undo" data-batch="${escHtml(d.batch_id)}" onclick="leadImportUndo(this)">Undo import</button>`:""}</div><div class="mt-3">${_limpRender(d)}</div>`;
+    msg.textContent="Done. One Undo takes the whole import back.";
+    go.textContent="Import";
+    LIMP.files=[];
+    renderBusiness();
+    try{loadBriefing();}catch(_){}
+  }catch(e){msg.textContent="Import failed: "+e.message;go.disabled=false;}
+  LIMP.busy=false;
+}
+async function leadImportUndo(btn){
+  const batch=btn.dataset.batch;
+  if(!batch)return;
+  btn.disabled=true;
+  try{
+    const r=await fetch(`${API_BASE}/changes/batch/${encodeURIComponent(batch)}/undo`,{method:"POST"});
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    document.getElementById("limp-msg").textContent="Import undone.";
+    document.getElementById("limp-preview").innerHTML="";
+    renderBusiness();
+    try{loadBriefing();}catch(_){}
+  }catch(e){btn.disabled=false;showToast("Could not undo: "+e.message,"error");}
+}
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeLead();closeLeadImport();}});
 
 async function draftSend(id,btn){
   const d=BIZ.drafts[id];

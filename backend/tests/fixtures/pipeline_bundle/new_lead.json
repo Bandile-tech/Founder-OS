@@ -1,0 +1,19 @@
+{
+  "code": "mtb", "status": "ready", "tier": "full",
+  "history": [{"at": "2030-01-12T08:00:00.000Z", "status": "queued"}],
+  "business": "Maple Thread Boutique", "handle": "maplethread", "contact": "@maplethread",
+  "sector": "Fashion", "town": "Lusaka", "score": 7,
+  "scores": {"pain": 2, "reach": 2, "online": 2, "pay": 1},
+  "whatsapp": "260977000111", "whatsapp_source": "Shop bio",
+  "evidence": {"problem": "Customers ask for prices in every comment",
+               "link": "https://www.tiktok.com/@maplethread/video/1", "stated_by": "Customers",
+               "angle": "Prices up front", "notes": "Sells from a stall and delivers"},
+  "build": {"page": "public/demo/mtb/index.html"},
+  "offer_page": "/demo/mtb/offer.html",
+  "outreach": {"channel": "WhatsApp 0977 000 111",
+               "message": "Hello, I built a small shop page for Maple Thread. Shall I send it?",
+               "followups": ["Hello again, the page is still up if you want to see it.",
+                             "Last note from me: the page comes down on Friday."]},
+  "quote": {"tier": "standard", "setup_k": 4000, "monthly_k": 800, "deposit_k": 2000,
+            "balance_k": 2000, "pay_in_full_k": 3500, "reasons": ["Many products"]}
+}

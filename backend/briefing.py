@@ -453,6 +453,7 @@ def _cap_first(text: str) -> str:
 
 def _outreach_items(db: Session, today: date) -> tuple[list, int]:
     """Drafts waiting for approval and contacted leads that have gone quiet."""
+    import pipeline
     names = {l.id: l for l in db.query(models.Lead).all()}
     now = datetime.utcnow()
     stale_pending = {p.id for p in db.query(models.PendingAction).filter(
@@ -461,7 +462,8 @@ def _outreach_items(db: Session, today: date) -> tuple[list, int]:
     drafts = [m for m in db.query(models.OutreachMessage).filter(
         models.OutreachMessage.direction == "out",
         models.OutreachMessage.status.in_(("draft", "approved")),
-    ).order_by(models.OutreachMessage.id.desc()).all() if m.pending_action_id not in stale_pending]
+    ).order_by(models.OutreachMessage.id.desc()).all() if m.pending_action_id not in stale_pending
+        and m.created_by != "import"]        # imported first messages are worked from the Today list
     items = []
     for m in drafts[:3]:
         lead = names.get(m.lead_id)
@@ -474,6 +476,8 @@ def _outreach_items(db: Session, today: date) -> tuple[list, int]:
     for lead in names.values():
         if lead.status != "contacted" or lead.last_contact_at is None:
             continue
+        if pipeline.manages_follow_up(db, lead):
+            continue                      # the pipeline's follow-up rules have this one
         days = (now - lead.last_contact_at).days
         if days <= 7:
             continue
@@ -487,6 +491,15 @@ def _outreach_items(db: Session, today: date) -> tuple[list, int]:
         items.append(_item(title=f"{lead.name} has not replied", category="outreach", today=today,
                            due_label="", reason=f"No reply in {days} days", action="Follow up or mark lost",
                            target_type="lead", target_id=lead.id, score=28))
+    # The pipeline's Today list, as one line however many leads it holds.
+    counts = pipeline.today(db, today, ready_limit=0)["counts"]
+    line = pipeline.today_line(counts)
+    if line:
+        urgent = counts["replies"] + counts["follow_ups"] + counts["payments"]
+        items.append(_item(title="Pipeline today", category="outreach", today=today, due_label="Today",
+                           reason=_cap_first(line), action="Open the Today list",
+                           target_type="pipeline", target_id="today", score=62 if urgent else 34,
+                           extra={"pipeline_counts": counts}))
     return items, len(drafts)
 
 

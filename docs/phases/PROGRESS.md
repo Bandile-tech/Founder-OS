@@ -1721,3 +1721,52 @@ Not verified: live voice with real audio (the companion orb during a session, th
 line reaching the real-time model, three spoken steps playing in order). The live check is
 in the pull request. The five-minute schedule starts only once this is on `main`. The suite was not run on
 PostgreSQL here (the workflow runs it).
+
+## Sales pipeline, pull request 1 (branch `crm-pipeline`, from `jarvis-hands`, 5 Dec 2026)
+
+The CRM runs the Shop Link pipeline: stages, the Today list, follow-up rules and the import.
+Offers, quotes, the win flow, weekly numbers, money against targets, filters with bulk
+moves and the CSV export are pull request 2.
+
+Built:
+- `m032` adds the stage and card columns to `leads`, `special_terms` and
+  `referral_asked_at` to `clients`, and backfills the stage once from the status
+  (`claim_once`). `m033` adds `today_snoozes` (with row-level security), the import key on
+  `communications` and three columns on `lead_imports`. Nothing is dropped or altered.
+- `pipeline.py`: stages, the Sent tap, replies, the quiet-lead rule, Today, snoozes,
+  referral asks. `lead_import.py`: CSV and `lead.json` files in one run.
+- `outreach.FOLLOW_UP_DAYS` is 2. The approval gate and the spoken-yes rule are untouched.
+- One tool, `update_lead` (69 of 70; in the voice set, 28 plus `delegate`).
+- The Pipeline tab opens with Today; stage chips filter the list; a lead opens in a sheet
+  with its links, facts, thread and actions; the import dialog previews before it writes.
+
+Decisions:
+- Bandile's: follow up after two days; tool ceiling 70; follow-ups at volume live on the
+  lead with one briefing line; an imported first message is a draft only for a lead never
+  contacted; a quiet followed-up lead goes to Later after 5 days with a retry 30 days out,
+  both settings (`LEAD_QUIET_DAYS`, `LEAD_RETRY_DAYS`); source "Bandile" is warm and "Cold"
+  is cold; Ready to contact is its own Today section and is never collapsed.
+- The WhatsApp button opens the chat with the prepared text typed in and sends nothing. The
+  link is built for the page (`GET /leads/today`) and is never given to the assistant, so
+  the approval gate is as it was: a message leaves only by Bandile's own hand.
+- The stage refresh after `crm.mark_paid` and `crm.mark_milestone` computes first and is
+  wrapped: if it throws, the payment still completes and the error is printed.
+- Prepared follow-up texts from a `lead.json` are kept on the lead (`extra_json`) and
+  offered by the WhatsApp button when a follow-up is due. They are not drafts.
+- A lead made by the old CSV importer (`source` starting `csv:`) has no record of what was
+  imported, so the first new import may overwrite any of its fields. After that the
+  hand-edit rule applies.
+- A lead named in a CSV and in the bundle is merged before it is written, so importing the
+  same files again changes nothing and logs nothing.
+- `contact` in a `lead.json` is a handle, not a person, so the owner's name is not imported.
+- Imported drafts are left out of the briefing's per-draft items and the Drafts waiting
+  card; they are worked from Today.
+
+Tests: `tests/test_pipeline_stages.py`, `tests/test_pipeline_today.py`,
+`tests/test_pipeline_import.py` (synthetic fixtures only), the pipeline step of
+`tests/e2e/smoke.js`, and `tests/e2e/screens.js`, which now opens the lead panel, the stage
+picker and the import dialog at every size and checks Today's buttons are 44px tall.
+
+Not verified: the import of the real files (it runs on the live app, by Bandile, from the
+steps in the pull request); the WhatsApp button on an iPhone; the suite on PostgreSQL here
+(the workflow runs it).

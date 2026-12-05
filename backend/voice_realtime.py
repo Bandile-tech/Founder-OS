@@ -73,7 +73,7 @@ VOICE_TOOLS = (
     "get_dashboard_state", "get_deadlines", "crm_lookup", "find_leads", "get_finance",
     "calendar_today", "notes_search", "notes_read", "agent_status",
     "route_brain_dump", "add_todos", "complete_task", "notes_append", "update_syllabus",
-    "add_lead", "create_client", "log_communication", "set_follow_up", "log_transactions",
+    "add_lead", "update_lead", "create_client", "log_communication", "set_follow_up", "log_transactions",
     "set_reminder", "calendar_add_event", "remember",
     "propose_delete", "request_send", "confirm_action", "cancel_action",
 )

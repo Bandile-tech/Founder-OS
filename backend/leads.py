@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 import business_common
 import change_log
 import models
+import pipeline
 from database import get_db
 import user_clock
 
@@ -44,7 +45,7 @@ HEADER_SYNONYMS = {
     "role": "role", "title": "role", "position": "role",
     "email": "email", "e-mail": "email", "mail": "email",
     "phone": "phone", "tel": "phone", "telephone": "phone", "mobile": "phone", "cell": "phone",
-    "number": "phone",
+    "number": "phone", "phone_maps": "phone", "phone number": "phone",
     "whatsapp": "whatsapp", "wa": "whatsapp",
     "linkedin": "linkedin_url", "linkedin url": "linkedin_url", "profile": "linkedin_url",
     "website": "website", "site": "website", "url": "website",
@@ -136,6 +137,7 @@ def serialize(db: Session, lead: models.Lead) -> dict:
         "open_follow_up": {"todo_id": follow.id, "due_date": follow.due_date} if follow else None,
         "last_message": ({"id": last.id, "channel": last.channel, "status": last.status,
                           "created_at": last.created_at} if last else None),
+        **pipeline.card(db, lead),
     }
 
 
@@ -224,16 +226,26 @@ def create_lead(db: Session, fields: dict, *, source: str = "manual") -> tuple:
 
 
 def find_leads(db: Session, *, query: str | None = None, segment: str | None = None,
-               status: str | None = None, limit: int = 100) -> list:
+               status: str | None = None, limit: int = 100, stage: str | None = None,
+               town: str | None = None, origin: str | None = None) -> list:
     q = db.query(models.Lead)
     if status:
         q = q.filter(models.Lead.status == status)
+    if stage:
+        q = q.filter(models.Lead.stage == (pipeline.stage_key(stage) or stage))
+    if town and town.strip():
+        q = q.filter(func.lower(func.coalesce(models.Lead.location, "")).contains(town.strip().lower()))
+    if origin:
+        q = q.filter(models.Lead.origin == origin.strip().lower())
     if segment:
         q = q.filter(models.Lead.segment == normalise_segment(segment))
     if query and query.strip():
         frag = query.strip().lower()
         q = q.filter(func.lower(models.Lead.name).contains(frag)
-                     | func.lower(func.coalesce(models.Lead.company, "")).contains(frag))
+                     | func.lower(func.coalesce(models.Lead.company, "")).contains(frag)
+                     | func.lower(func.coalesce(models.Lead.owner_name, "")).contains(frag)
+                     | func.lower(func.coalesce(models.Lead.handle, "")).contains(frag)
+                     | func.lower(func.coalesce(models.Lead.shop_code, "")).contains(frag))
     return q.order_by(models.Lead.updated_at.desc(), models.Lead.id.desc()).limit(max(1, min(int(limit), 500))).all()
 
 
@@ -245,7 +257,8 @@ def pick_lead(db: Session, ref):
         return lead, ([(1.0, lead)] if lead else [])
     rows = db.query(models.Lead).all()
     return business_common.fuzzy_pick(
-        rows, lambda l: [l.name, l.company, f"{l.name} {l.company or ''}"], str(ref or ""))
+        rows, lambda l: [l.name, l.company, f"{l.name} {l.company or ''}", l.owner_name, l.handle,
+                         l.shop_code], str(ref or ""))
 
 
 def segments(db: Session) -> list:
@@ -350,6 +363,25 @@ class LeadPatch(BaseModel):
     segment: str | None = None
     notes: str | None = None
     status: str | None = None
+    # the lead card (pipeline.CARD_FIELDS); a blank never wipes what is stored
+    shop_code: str | None = None
+    owner_name: str | None = None
+    handle: str | None = None
+    platform: str | None = None
+    facebook_url: str | None = None
+    tiktok_url: str | None = None
+    instagram_url: str | None = None
+    followers: int | None = None
+    found_at: str | None = None
+    origin: str | None = None
+    message_format: str | None = None
+    evidence_problem: str | None = None
+    evidence_link: str | None = None
+    evidence_stated_by: str | None = None
+    demo_url: str | None = None
+    offer_url: str | None = None
+    next_action: str | None = None
+    referred_by_client_id: int | None = None
 
 
 def _get(db: Session, lead_id: int) -> models.Lead:
@@ -361,8 +393,10 @@ def _get(db: Session, lead_id: int) -> models.Lead:
 
 @router.get("/leads")
 def list_leads(status: str | None = None, segment: str | None = None, q: str | None = None,
-               limit: int = 100, db: Session = Depends(get_db)):
-    return [serialize(db, l) for l in find_leads(db, query=q, segment=segment, status=status, limit=limit)]
+               limit: int = 100, stage: str | None = None, town: str | None = None,
+               origin: str | None = None, db: Session = Depends(get_db)):
+    return [serialize(db, l) for l in find_leads(db, query=q, segment=segment, status=status,
+                                                 limit=limit, stage=stage, town=town, origin=origin)]
 
 
 @router.get("/leads/segments")
@@ -398,6 +432,7 @@ def get_lead(lead_id: int, db: Session = Depends(get_db)):
     follow_ups = db.query(models.Todo).filter(
         models.Todo.lead_id == lead.id, models.Todo.done == False).order_by(models.Todo.id).all()   # noqa: E712
     return {**serialize(db, lead),
+            "thread": pipeline.thread(db, lead),
             "messages": [serialize_message(db, m) for m in messages],
             "follow_ups": [{"todo_id": t.id, "text": t.text, "due_date": t.due_date} for t in follow_ups]}
 
@@ -420,6 +455,8 @@ def patch_lead(lead_id: int, payload: LeadPatch, db: Session = Depends(get_db)):
     lead = _get(db, lead_id)
     data = payload.model_dump(exclude_unset=True)
     status = data.pop("status", None)
+    card = {k: data.pop(k) for k in list(data) if k in pipeline.CARD_FIELDS}
+    referrer = data.pop("referred_by_client_id", None)
     if status is not None and status not in STATUSES:
         raise HTTPException(400, f"Invalid status. Must be one of: {', '.join(STATUSES)}")
     with change_log.batch_scope(db, "ui"):
@@ -431,6 +468,9 @@ def patch_lead(lead_id: int, payload: LeadPatch, db: Session = Depends(get_db)):
             setattr(lead, key, cleaned.get(key))
         if status is not None:
             lead.status = status
+        pipeline.apply_fields(lead, card)
+        if referrer is not None:
+            lead.referred_by_client_id, lead.origin = referrer, "referral"
         lead.updated_at = datetime.utcnow()
         change = change_log.record_update(db, lead, before, f"Updated lead: {lead.name[:70]}")
         db.commit()
@@ -647,8 +687,9 @@ def log_reply(db: Session, lead: models.Lead, summary: str | None = None,
         created_by="ui", created_at=now, updated_at=now)
     db.add(inbound)
     changes.append(change_log.record_create(db, inbound, f"Reply from {lead.name[:50]}: {text[:40]}"))
+    before = change_log.snapshot(lead)                  # before the follow-ups close: they clear the date
     changes += close_follow_ups(db, lead)
-    before = change_log.snapshot(lead)
+    pipeline.on_reply(lead, now)
     if lead.status not in ("converted", "lost"):
         lead.status = "replied"
     lead.last_contact_at = now
@@ -689,9 +730,11 @@ def convert(db: Session, lead: models.Lead) -> dict:
         notes="", lead_id=lead.id, currency=models.default_currency(), created_at=now, updated_at=now)
     db.add(client)
     changes.append(change_log.record_create(db, client, f"New client: {lead.name[:60]}"))
+    before = change_log.snapshot(lead)                  # before the follow-ups close: they clear the date
     changes += close_follow_ups(db, lead)
-    before = change_log.snapshot(lead)
     lead.client_id, lead.status, lead.updated_at = client.id, "converted", now
+    lead.stage = pipeline.money_stage(db, lead) or "offer_sent"
+    lead.next_follow_up_at, lead.next_action = None, None
     changes.append(change_log.record_update(db, lead, before, f"Converted {lead.name[:60]} to a client"))
     if hasattr(models, "Contact") and (lead.email or lead.phone or lead.whatsapp):
         import crm

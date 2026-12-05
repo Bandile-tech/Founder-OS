@@ -31,7 +31,7 @@ import user_clock
 
 router = APIRouter()
 
-FOLLOW_UP_DAYS = 3
+FOLLOW_UP_DAYS = 2
 SENDABLE = ("draft", "approved")
 _CONTEXT_DIR = Path(__file__).resolve().parent.parent / "context" / "core"
 

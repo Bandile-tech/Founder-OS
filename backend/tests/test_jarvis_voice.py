@@ -85,7 +85,7 @@ def _mint():
 def test_voice_gets_the_cut_tool_set_and_delegate():
     names = [t["name"] for t in vr.realtime_tools()]
     assert set(names) == set(vr.VOICE_TOOLS) | {"delegate"} and len(names) == len(set(names))
-    assert len(names) <= 28 < len(ot.TOOL_SCHEMAS)
+    assert len(names) <= 29 < len(ot.TOOL_SCHEMAS)
     assert "open_screen" in names and "show_view" not in names and "create_deal" not in names
     # The typed assistant is not given delegate: it is the thing delegated to.
     assert "delegate" not in {t["function"]["name"] for t in ot.TOOL_SCHEMAS}
