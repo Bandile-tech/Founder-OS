@@ -222,6 +222,21 @@ def test_a_reply_moves_to_in_conversation_and_cancels_the_follow_up():
     assert [m["from"] for m in thread] == ["me", "them", "me"]
 
 
+def test_undoing_a_reply_gives_the_follow_up_date_back():
+    """The date is cleared when the follow-ups close, so the undo snapshot is taken first."""
+    lead_id = _lead()
+    due = client.post(f"/leads/{lead_id}/sent").json()["next_follow_up_at"]
+    assert due
+    replied = client.post(f"/leads/{lead_id}/replied", json={"summary": "Tell me more"}).json()
+    assert replied["next_follow_up_at"] is None
+    batch = replied["change"]["batch_id"]
+    assert client.post(f"/changes/batch/{batch}/undo").status_code == 200
+    back = client.get(f"/leads/{lead_id}").json()
+    assert (back["stage"], back["needs_reply"], back["next_follow_up_at"]) == ("contacted", False, due)
+    assert any(i["id"] == lead_id for s in client.get("/leads/today").json()["sections"]
+               if s["key"] == "follow_ups" for i in s["items"]) is (date.fromisoformat(due) <= pipeline.user_clock.today())
+
+
 def test_a_reply_brings_a_lead_back_from_later():
     lead_id = _lead()
     client.post(f"/leads/{lead_id}/sent")

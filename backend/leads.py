@@ -687,8 +687,8 @@ def log_reply(db: Session, lead: models.Lead, summary: str | None = None,
         created_by="ui", created_at=now, updated_at=now)
     db.add(inbound)
     changes.append(change_log.record_create(db, inbound, f"Reply from {lead.name[:50]}: {text[:40]}"))
+    before = change_log.snapshot(lead)                  # before the follow-ups close: they clear the date
     changes += close_follow_ups(db, lead)
-    before = change_log.snapshot(lead)
     pipeline.on_reply(lead, now)
     if lead.status not in ("converted", "lost"):
         lead.status = "replied"
@@ -730,8 +730,8 @@ def convert(db: Session, lead: models.Lead) -> dict:
         notes="", lead_id=lead.id, currency=models.default_currency(), created_at=now, updated_at=now)
     db.add(client)
     changes.append(change_log.record_create(db, client, f"New client: {lead.name[:60]}"))
+    before = change_log.snapshot(lead)                  # before the follow-ups close: they clear the date
     changes += close_follow_ups(db, lead)
-    before = change_log.snapshot(lead)
     lead.client_id, lead.status, lead.updated_at = client.id, "converted", now
     lead.stage = pipeline.money_stage(db, lead) or "offer_sent"
     lead.next_follow_up_at, lead.next_action = None, None
